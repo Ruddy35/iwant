@@ -61,11 +61,11 @@ jobs:
           BUNNY_DATABASE_TOKEN: ${{ secrets.BUNNY_DATABASE_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           JEV_API_KEY: ${{ secrets.JEV_API_KEY }}
-          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
-          BUNNY_PULL_ZONE_ID: ${{ vars.BUNNY_PULL_ZONE_ID }}
-          BUNNY_STORAGE_ZONE_ID: ${{ vars.BUNNY_STORAGE_ZONE_ID }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME || secrets.TELEGRAM_BOT_USERNAME }}
+          BUNNY_PULL_ZONE_ID: ${{ vars.BUNNY_PULL_ZONE_ID || secrets.BUNNY_PULL_ZONE_ID }}
+          BUNNY_STORAGE_ZONE_ID: ${{ vars.BUNNY_STORAGE_ZONE_ID || secrets.BUNNY_STORAGE_ZONE_ID }}
           BUNNY_PUBLIC_URL: ${{ vars.BUNNY_PUBLIC_URL }}
-          BUNNY_REGION: ${{ vars.BUNNY_REGION }}
+          BUNNY_REGION: ${{ vars.BUNNY_REGION || secrets.BUNNY_REGION }}
           BUNNY_APP_ID: ${{ vars.BUNNY_APP_ID }}
           BUNNY_APP_NAME: ${{ vars.BUNNY_APP_NAME }}
           BUNNY_REGISTRY_ID: ${{ vars.BUNNY_REGISTRY_ID }}
