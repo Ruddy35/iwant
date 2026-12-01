@@ -17,6 +17,7 @@ const { interpretation } = await import('../cloud/lib/appearance/jev.ts');
 
 const context = (id: number) => ({ initData: { user: { id } } });
 const get = { v: 1, action: 'get' };
+const resolve = { v: 1, action: 'resolve' };
 const suggest = { v: 1, action: 'suggest', consent: 'profile-appearance-v1' };
 const defaults = { look: 'editorial', tone: null, autoAvailable: false };
 const status = (code: number) => (error: unknown) => error instanceof EndpointError && error.parameters.status === code;
@@ -33,6 +34,7 @@ beforeEach(async () => {
   jevFixture.chatReads.length = 0;
   jevFixture.avatarReads.length = 0;
   jevFixture.bio = '';
+  jevFixture.chatError = false;
   jevFixture.photo = undefined;
   jevFixture.response = {};
   jevFixture.ok = true;
@@ -42,7 +44,7 @@ beforeEach(async () => {
 test('v1 appearance preferences use the verified account and validate manual choices', async () => {
   const current = context(2001);
   const set = { v: 1, action: 'set', look: 'compact', tone: 'blue', user: 2002 };
-  for (const request of [get, suggest, set]) {
+  for (const request of [get, resolve, suggest, set]) {
     await assert.rejects(appearance(request, {}), status(401));
   }
   assert.deepEqual(await appearance(get, current), defaults);
@@ -53,7 +55,7 @@ test('v1 appearance preferences use the verified account and validate manual cho
   assert.deepEqual(await appearance(get, context(2002)), defaults);
 });
 
-test('only a configured and explicitly consented suggestion reads the verified profile and calls Jev', async () => {
+test('the legacy suggest action requires configuration and explicit consent before profile access', async () => {
   const account = { initData: { user: { id: 2003, first_name: 'Sample', last_name: 'Person', username: 'private_handle' } } };
   assert.deepEqual(await appearance(suggest, account), defaults);
   assert.deepEqual(await db.all('SELECT * FROM wishlist_appearance'), []);
@@ -131,11 +133,14 @@ test('parallel suggestions pay once and a manual selection wins an in-flight req
   assert.equal(jevFixture.calls[0].headers['TypeSafe-Danger-Zone-Images'], undefined);
 });
 
-test('uncertain, malformed or conflicting choices defer to manual selection', () => {
+test('valid uncertainty is distinct from unusable provider output', () => {
   assert.equal(interpretation(answer('male', .96, .02, .02)), 'blue');
-  for (const result of [null, {}, answer('unknown', .01, .01, .98), answer('female', .13, .85, .02),
-    answer('male', .02, .96, .02), answer('male', .99, .9, .01), answer('female', .02, .96, .02, .2)]) {
-    assert.equal(interpretation(result), null);
+  for (const result of [answer('unknown', .01, .01, .98), answer('female', .13, .85, .02), answer('female', .02, .96, .02, .2)]) {
+    assert.equal(interpretation(result), 'uncertain');
+  }
+  for (const result of [null, {}, answer('unknown', .9, .05, .05), answer('male', .02, .96, .02),
+    answer('male', .99, .9, .01), answer('female', .02, .96, .02, NaN)]) {
+    assert.equal(interpretation(result), 'unavailable');
   }
 });
 
@@ -149,4 +154,107 @@ test('a rejected provider request is spent once and manual selection is still av
   assert.equal(jevFixture.calls.length, 1);
   assert.deepEqual(await appearance({ v: 1, action: 'set', tone: 'blue', look: 'gallery' }, account),
     { look: 'gallery', tone: 'blue', autoAvailable: false });
+});
+
+test('resolve uses the verified account on first launch and reuses its saved tone', async () => {
+  const account = context(2010);
+  assert.deepEqual(await appearance(resolve, account), { ...defaults, status: 'unavailable' });
+  assert.deepEqual(jevFixture.chatReads, []);
+  await enableJev();
+  jevFixture.bio = 'I am a woman.';
+  jevFixture.response = answer('female', .02, .96, .02);
+  const expected = { ...defaults, tone: 'rose', status: 'selected' };
+  assert.deepEqual(await appearance({ ...resolve, user: 5432, bio: 'Fake bio' }, account), expected);
+  assert.deepEqual(await appearance(resolve, account), expected);
+  assert.deepEqual(jevFixture.chatReads, [2010]);
+  assert.deepEqual(jevFixture.avatarReads, [2010]);
+  assert.equal(jevFixture.calls.length, 1);
+  assert.deepEqual(jevFixture.calls[0].body.state, { display_name: '', profile_bio: jevFixture.bio });
+});
+
+test('resolve remembers genuine uncertainty, including a verified empty profile', async () => {
+  await enableJev();
+  const uncertain = { ...defaults, status: 'uncertain' };
+  assert.deepEqual(await appearance(resolve, context(2011)), uncertain);
+  assert.deepEqual(await appearance(resolve, context(2011)), uncertain);
+  assert.equal(jevFixture.calls.length, 0);
+
+  jevFixture.bio = 'I enjoy reading.';
+  jevFixture.response = answer('unknown', .1, .1, .8);
+  assert.deepEqual(await appearance(resolve, context(2012)), uncertain);
+  assert.deepEqual(await appearance(resolve, context(2012)), uncertain);
+  assert.deepEqual(jevFixture.chatReads, [2011, 2012]);
+  assert.equal(jevFixture.calls.length, 1);
+});
+
+test('resolve lets a later launch recover from Telegram, HTTP and malformed reply failures', async () => {
+  await enableJev();
+  const account = context(2013);
+  const unavailable = { ...defaults, status: 'unavailable' };
+  jevFixture.chatError = true;
+  assert.deepEqual(await appearance(resolve, account), unavailable);
+  assert.equal(jevFixture.calls.length, 0);
+  jevFixture.chatError = false;
+  jevFixture.bio = 'I am a man.';
+  jevFixture.ok = false;
+  assert.deepEqual(await appearance(resolve, account), unavailable);
+  jevFixture.ok = true;
+  jevFixture.response = { answers: {} };
+  assert.deepEqual(await appearance(resolve, account), unavailable);
+  jevFixture.response = answer('male', .96, .02, .02);
+  assert.deepEqual(await appearance(resolve, account), { ...defaults, tone: 'blue', status: 'selected' });
+  assert.equal(jevFixture.calls.length, 3);
+});
+
+test('resolve reports pending while another client works, then respects a manual save', async () => {
+  await enableJev();
+  const account = context(2014);
+  jevFixture.bio = 'I am a man.';
+  jevFixture.response = answer('male', .96, .02, .02);
+  let release!: () => void;
+  jevFixture.wait = new Promise<void>(done => { release = done; });
+  const first = appearance(resolve, account);
+  await setImmediate();
+  assert.deepEqual(await appearance(resolve, account), { ...defaults, status: 'pending' });
+  assert.deepEqual(await appearance(suggest, account), defaults);
+  await appearance({ v: 1, action: 'set', look: 'gallery', tone: 'rose' }, account);
+  const manual = { look: 'gallery', tone: 'rose', autoAvailable: false, status: 'selected' };
+  release();
+  assert.deepEqual(await first, manual);
+  assert.deepEqual(await appearance(resolve, account), manual);
+  assert.deepEqual(jevFixture.chatReads, [2014]);
+  assert.equal(jevFixture.calls.length, 1);
+});
+
+test('resolve can reclaim an expired lease and preserves v1 accounts with an unknown outcome', async () => {
+  await enableJev();
+  await db.run("INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES ('telegram:2015', :expired)", {
+    ':expired': -(Date.now() - 61_000),
+  });
+  assert.deepEqual(await appearance(resolve, context(2015)), { ...defaults, status: 'uncertain' });
+  await db.run("INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES ('telegram:2016', 123)");
+  assert.deepEqual(await appearance(resolve, context(2016)), { ...defaults, status: 'unavailable' });
+  assert.deepEqual(jevFixture.chatReads, [2015]);
+});
+
+test('a delayed response cannot overwrite a newer lease that established uncertainty', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00Z') });
+  await enableJev();
+  const account = context(2017);
+  jevFixture.bio = 'I enjoy reading.';
+  let release!: () => void;
+  jevFixture.wait = new Promise<void>(done => { release = done; });
+  const first = appearance(resolve, account);
+  await setImmediate();
+  t.mock.timers.tick(60_000);
+  jevFixture.wait = undefined;
+  jevFixture.response = answer('unknown', .05, .05, .9);
+  const uncertain = { ...defaults, status: 'uncertain' };
+  assert.deepEqual(await appearance(resolve, account), uncertain);
+
+  jevFixture.response = answer('male', .96, .02, .02);
+  release();
+  assert.deepEqual(await first, uncertain);
+  assert.deepEqual(await appearance(resolve, account), uncertain);
+  assert.equal(jevFixture.calls.length, 2);
 });

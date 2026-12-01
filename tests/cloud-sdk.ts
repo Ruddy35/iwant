@@ -67,6 +67,7 @@ export const jevFixture = {
   avatarReads: [] as number[],
   ok: true,
   bio: '',
+  chatError: false,
   photo: undefined as Uint8Array | undefined,
   response: {} as unknown,
   wait: undefined as Promise<void> | undefined,
@@ -74,6 +75,7 @@ export const jevFixture = {
 export const api = {
   async getChat(params: { chat_id: number }) {
     jevFixture.chatReads.push(params.chat_id);
+    if (jevFixture.chatError) throw new Error('Synthetic Telegram failure');
     return { bio: jevFixture.bio };
   },
   async getUserProfilePhotos(params: { user_id: number; limit: number }) {
