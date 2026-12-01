@@ -1,9 +1,9 @@
 import { telegramInitData } from '../../platform/telegram.ts';
 
 export const layouts = [
-  { id: 'editorial', label: 'Журнал' },
-  { id: 'gallery', label: 'Галерея' },
-  { id: 'compact', label: 'Каталог' },
+  { id: 'editorial', label: 'Лукбук' },
+  { id: 'gallery', label: 'Витрина' },
+  { id: 'compact', label: 'Планер' },
 ] as const;
 
 export const palettes = [
