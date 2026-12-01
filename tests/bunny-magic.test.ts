@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test, type TestContext} from 'node:test';
+import {constants, createDecipheriv, generateKeyPairSync, privateDecrypt} from 'node:crypto';
 import {applyMagic, inspectMagic} from '../scripts/bunny/magic.ts';
 import type {MagicConfig} from '../scripts/bunny/magic.ts';
 
@@ -161,7 +162,18 @@ test('HTTP validation errors leave all submitted secrets out of diagnostics', as
   });
 });
 
-test('create validation reports only recognized field names and error codes', async () => {
+function reportKey(t: TestContext, value?: string) {
+  const original = process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY;
+  if (value === undefined) delete process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY;
+  else process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY = value;
+  t.after(() => {
+    if (original === undefined) delete process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY;
+    else process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY = original;
+  });
+}
+
+test('create validation reports only recognized field names and error codes', async t => {
+  reportKey(t);
   const {config, deploy} = fixture();
   const original = config.fetch!;
   config.fetch = async (url, init) => {
@@ -177,6 +189,68 @@ test('create validation reports only recognized field names and error codes', as
     return original(url, init);
   };
   await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request (validationFailed, protocols)'});
+});
+
+test('opt-in create diagnostics encrypt the validation body after redacting submitted credentials', async t => {
+  const {publicKey, privateKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
+  reportKey(t, publicKey.export({format: 'der', type: 'spki'}).toString('base64'));
+  const {config, deploy} = fixture();
+  const original = config.fetch!;
+  config.fetch = async (url, init) => {
+    if (new URL(String(url)).pathname === '/mc/apps' && init?.method === 'POST') {
+      return new Response('Invalid replica group. Echoed account-secret-value, new-db-secret-value and iwant_bot.', {
+        status: 422, headers: {'X-Private': 'private-header'},
+      });
+    }
+    return original(url, init);
+  };
+  await assert.rejects(deploy(), error => {
+    assert.ok(error instanceof Error);
+    const match = /^Bunny POST \/mc\/apps returned HTTP 422 [^\n]+\nBunny encrypted validation response: ([A-Za-z0-9_-]+)$/.exec(error.message);
+    assert.ok(match);
+    assert.doesNotMatch(error.message, /replica group|secret-value|iwant_bot|private-header/);
+    const envelope = Buffer.from(match[1], 'base64url');
+    const endKey = 2 + envelope.readUInt16BE();
+    const key = privateDecrypt({key: privateKey, oaepHash: 'sha256', padding: constants.RSA_PKCS1_OAEP_PADDING}, envelope.subarray(2, endKey));
+    const cipher = createDecipheriv('aes-256-gcm', key, envelope.subarray(endKey, endKey + 12));
+    cipher.setAuthTag(envelope.subarray(endKey + 12, endKey + 28));
+    const plaintext = Buffer.concat([cipher.update(envelope.subarray(endKey + 28)), cipher.final()]);
+    assert.equal(plaintext.toString(), 'Invalid replica group. Echoed [redacted], [redacted] and [redacted].');
+    return true;
+  });
+});
+
+test('diagnostic reports skip oversized bodies and validation failures on other requests', async t => {
+  const {publicKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
+  reportKey(t, publicKey.export({format: 'der', type: 'spki'}).toString('base64'));
+  const {config, deploy} = fixture();
+  const original = config.fetch!;
+  config.fetch = async (url, init) => {
+    if (new URL(String(url)).pathname === '/mc/apps' && init?.method === 'POST') {
+      return new Response('x'.repeat(8193), {status: 400});
+    }
+    return original(url, init);
+  };
+  await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request'});
+  config.fetch = async () => new Response('private validation message', {status: 400});
+  await assert.rejects(inspectMagic(config, release), error => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /^Bunny GET \S+ returned HTTP 400 Bad Request$/);
+    return true;
+  });
+});
+
+test('an invalid diagnostic key preserves the standard validation error', async t => {
+  reportKey(t, 'not-a-valid-key');
+  const {config, deploy} = fixture();
+  const original = config.fetch!;
+  config.fetch = async (url, init) => {
+    if (new URL(String(url)).pathname === '/mc/apps' && init?.method === 'POST') {
+      return Response.json({code: 'required', detail: 'telegram-secret-value'}, {status: 400});
+    }
+    return original(url, init);
+  };
+  await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request (required)'});
 });
 
 test('a retry after an ambiguous application creation response reuses the database and token', async () => {
