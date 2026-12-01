@@ -1,6 +1,7 @@
-import { api, telegramInitData } from './telegram.ts';
+import { api } from '../../platform/api.ts';
+import { telegramInitData } from '../../platform/telegram.ts';
 
-import type { LinkPreview } from './types.ts';
+import type { LinkPreview } from '../../shared/types.ts';
 
 export type ImagePreview = Pick<LinkPreview, 'image'>;
 

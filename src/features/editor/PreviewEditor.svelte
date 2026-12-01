@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import Icon from './Icon.svelte';
-  import WishPhoto from './WishPhoto.svelte';
+  import Icon from '../../shared/Icon.svelte';
+  import WishPhoto from '../wishlists/WishPhoto.svelte';
   import { importPreviewImage, linkPreview, uploadPreviewImage } from './preview-client.ts';
   import type { ImagePreview } from './preview-client.ts';
-  import type { EditorForm, LinkPreview } from './types.ts';
+  import type { EditorForm, LinkPreview } from '../../shared/types.ts';
 
   interface Props {
     form: EditorForm;

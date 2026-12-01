@@ -1,6 +1,8 @@
 import { mount } from 'svelte';
-import App from './App.svelte';
-import './style.css';
+// Load shared foundations before feature and component rules.
+import './styles/base.css';
+import './styles/components.css';
+import App from './app/App.svelte';
 
 const target = document.getElementById('app');
 if (target) mount(App, { target });

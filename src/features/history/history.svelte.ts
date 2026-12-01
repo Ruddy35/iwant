@@ -1,5 +1,5 @@
-import { api } from './telegram.ts';
-import type { ActivityActor, ActivityEvent, HistoryResponse } from './types.ts';
+import { api } from '../../platform/api.ts';
+import type { ActivityActor, ActivityEvent, HistoryResponse } from '../../shared/types.ts';
 
 export function createHistory() {
   const state = $state({

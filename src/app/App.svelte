@@ -1,15 +1,19 @@
 <script lang="ts">
+  import './shell.css';
   import { onMount, tick } from 'svelte';
-  import Icon from './Icon.svelte';
-  import ListsView from './ListsView.svelte';
-  import WishlistView from './WishlistView.svelte';
-  import { createHistory } from './history.svelte.ts';
-  import { api, haptic, initTelegram, inTelegram, openExternal, shareUrl, telegram, telegramStartParam } from './telegram.ts';
-  import type { TelegramBackButton } from './telegram.ts';
-  import type { EditorForm, HomeResponse, ListSummary, ModalType, Wish, WishFilter, Wishlist } from './types.ts';
+  import Icon from '../shared/Icon.svelte';
+  import ListsView from '../features/wishlists/ListsView.svelte';
+  import WishlistView from '../features/wishlists/WishlistView.svelte';
+  import { createHistory } from '../features/history/history.svelte.ts';
+  import { api } from '../platform/api.ts';
+  import { haptic, initTelegram, openExternal, shareUrl } from '../platform/telegram.ts';
+  import type { TelegramBackButton } from '../platform/telegram.ts';
+  import type { HomeResponse, ListSummary, ModalType, Wish, WishFilter, Wishlist } from '../shared/types.ts';
 
-  type Screen = 'list' | 'lists' | 'history';
-  type ModalItem = Wishlist | Wish;
+  import { readRoute, pushRoute } from './navigation.ts';
+  import type { Screen } from './navigation.ts';
+
+  type EditorComponent = typeof import('../features/editor/Editor.svelte').default;
 
   let list = $state.raw<Wishlist | null>(null);
   let personal = $state.raw<ListSummary[]>([]);
@@ -23,15 +27,11 @@
   let noticeTimer: ReturnType<typeof setTimeout>;
   let request: AbortController | undefined;
   let action = $state('');
-  let dialog = $state<HTMLDialogElement | null>(null);
   let modal = $state<ModalType | ''>('');
-  let editing = $state<ModalItem | null>(null);
-  let form = $state<EditorForm>({});
-  let formError = $state('');
-  let saving = $state(false);
   let backButton = $state<TelegramBackButton>();
-  let ActionDialog = $state<typeof import('./ActionDialog.svelte').default>();
-  let Timeline = $state<typeof import('./Timeline.svelte').default>();
+  let Editor = $state<EditorComponent>();
+  let editor = $state<ReturnType<EditorComponent>>();
+  let Timeline = $state<typeof import('../features/history/Timeline.svelte').default>();
   let modalRequest = 0;
   const listHistory = createHistory();
 
@@ -39,29 +39,16 @@
   let routeId = $state<string>();
   const activeId = $derived(routeId || list?.id);
 
-  function localDate() {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  }
-
   function notify(message: string) {
     notice = message;
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => notice = '', 3600);
   }
 
-  function route(): { id: string | undefined; view: Screen } {
-    const params = new URLSearchParams(location.search);
-    const startParam = telegramStartParam || params.get('tgWebAppStartParam') || '';
-    const id = params.has('list') ? params.get('list') || undefined : startParam.match(/^list_(demo|example|[a-f\d-]{36})$/)?.[1];
-    const screen = params.get('view');
-    return { id, view: screen === 'lists' || screen === 'history' ? screen : 'list' };
-  }
-
   async function load() {
     request?.abort();
     const { signal } = request = new AbortController();
-    const target = route();
+    const target = readRoute();
     routeId = target.id;
     loading = true;
     pageError = '';
@@ -91,11 +78,7 @@
   }
 
   function updateUrl(id: string | undefined, screen: Screen) {
-    const url = new URL(location.href);
-    url.searchParams.set('list', id || '');
-    if (screen !== 'list') url.searchParams.set('view', screen);
-    else url.searchParams.delete('view');
-    if (url.href !== location.href) history.pushState({}, '', url);
+    pushRoute(id, screen);
     routeId = id;
   }
 
@@ -109,7 +92,7 @@
   async function loadHistory(id: string, signal: AbortSignal) {
     listHistory.open(id);
     if (!Timeline) {
-      const component = (await import('./Timeline.svelte')).default;
+      const component = (await import('../features/history/Timeline.svelte')).default;
       if (!signal.aborted) Timeline = component;
     }
   }
@@ -140,12 +123,13 @@
       : [summary, ...personal];
   }
 
-  function showList(result: Wishlist) {
+  function showList(result: Wishlist, resetFilter = false) {
     request?.abort();
     loading = false;
     list = result;
     remember(result);
-    if (result.id !== route().id || view !== 'list') {
+    if (resetFilter) filter = 'all';
+    if (result.id !== readRoute().id || view !== 'list') {
       updateUrl(result.id, 'list');
       view = 'list';
       filter = 'all';
@@ -155,7 +139,7 @@
 
   onMount(() => {
     const back = () => {
-      if (modal) dismiss();
+      if (modal) editor?.dismiss();
       else if (view !== 'list') navigate(activeId);
       else navigate(activeId, 'lists');
     };
@@ -193,76 +177,23 @@
     openExternal(event, wish.url);
   }
 
-  async function openModal(type: ModalType, item: ModalItem | null = null) {
-    if (saving) return;
+  async function openModal(type: ModalType, item: Wishlist | Wish | null = null) {
     const current = ++modalRequest;
     try {
-      if (!ActionDialog) ActionDialog = (await import('./ActionDialog.svelte')).default;
-      if (current !== modalRequest) return;
-      editing = item;
-      form = item ? { title: item.title, note: item.note } : {};
-      if (item && 'price' in item) {
-        const { price, url, image, date } = item;
-        Object.assign(form, { price, url, image, date });
+      if (!Editor) {
+        Editor = (await import('../features/editor/Editor.svelte')).default;
+        await tick();
       }
-      formError = '';
-      modal = type;
-      await tick();
-      if (dialog && !dialog.open) dialog.showModal();
-      if (type === 'details' && item && 'price' in item) record(item, 'view');
+      if (current === modalRequest) await editor?.open(type, item);
     } catch {
       notify('Не удалось открыть окно. Попробуй ещё раз.');
     }
   }
 
-  function dismiss() {
-    if (!saving) dialog?.close();
-  }
-
-  async function save(event: SubmitEvent) {
-    event.preventDefault();
-    if (saving) return;
-    const active = list;
-    const type = modal;
-    const item = editing;
-    const wish = item && 'price' in item ? item : null;
-    saving = true;
-    formError = '';
-    try {
-      if (type === 'list') {
-        const path = item ? `/lists/${item.id}` : '/lists';
-        showList(await api<Wishlist>(path, item ? 'PATCH' : 'POST', form));
-        notify(item ? 'Список обновлён' : 'Список создан');
-      } else if (type === 'wish' && active) {
-        const path = `/lists/${active.id}/wishes${wish ? `/${wish.id}` : ''}`;
-        showList(await api<Wishlist>(path, wish ? 'PATCH' : 'POST', form));
-        filter = 'all';
-        notify(wish ? 'Желание обновлено' : 'Желание добавлено');
-      } else if (type === 'deleteList' && active) {
-        await api(`/lists/${active.id}`, 'DELETE');
-        personal = personal.filter(item => item.id !== active.id);
-        list = null;
-        navigate(personal[0]?.id || 'example', 'lists');
-        notify('Список удалён');
-      } else if (type === 'deleteWish' && active && wish) {
-        showList(await api<Wishlist>(`/lists/${active.id}/wishes/${wish.id}`, 'DELETE'));
-        notify('Желание удалено');
-      } else if (type === 'reserve' && active && wish) {
-        const path = `/lists/${active.id}/wishes/${wish.id}/reserve`;
-        list = await api<Wishlist>(path, wish.mine ? 'DELETE' : 'PUT', wish.mine ? undefined : { date: form.date || '' });
-        notify(wish.mine ? 'Бронь снята' : 'Подарок забронирован');
-      }
-      dialog?.close();
-      haptic();
-    } catch (error) {
-      formError = error instanceof Error ? error.message : 'Не удалось сохранить изменения.';
-      if (type === 'reserve' && active) {
-        const fresh = await api<Wishlist>(`/lists/${active.id}?record=0`).catch(() => null);
-        if (fresh) list = fresh;
-      }
-    } finally {
-      saving = false;
-    }
+  function removeList(id: string) {
+    personal = personal.filter(item => item.id !== id);
+    list = null;
+    navigate(personal[0]?.id || 'example', 'lists');
   }
 
   async function copyDemo() {
@@ -277,24 +208,6 @@
     } finally {
       action = '';
     }
-  }
-
-  async function copyLink(input: HTMLInputElement) {
-    try {
-      await navigator.clipboard.writeText(shareLink);
-      notify('Ссылка скопирована');
-    } catch {
-      input.select();
-      if (document.execCommand('copy')) notify('Ссылка скопирована');
-      else notify('Скопируй выделенную ссылку');
-    }
-  }
-
-  function sendLink() {
-    if (!list) return;
-    const url = `https://t.me/share/url?url=${encodeURIComponent(shareLink)}&text=${encodeURIComponent(list.title)}`;
-    if (inTelegram && telegram?.openTelegramLink) telegram.openTelegramLink(url);
-    else window.open(url, '_blank', 'noopener,noreferrer');
   }
 </script>
 
@@ -333,11 +246,9 @@
   {/if}
 </main>
 
-{#if ActionDialog}
-  <ActionDialog bind:dialog bind:form {modal} {editing} {formError} {saving} {shareLink} {notice}
-  today={localDate()} onDismiss={dismiss} onClose={() => modal = ''} onSave={save} onOpen={openModal}
-  onCopyLink={copyLink} onSendLink={sendLink} onOutbound={outbound}
-  editable={Boolean(list?.editable)} demo={Boolean(list?.demo)} />
+{#if Editor}
+  <Editor bind:this={editor} bind:list bind:modal {shareLink} {notice} {notify}
+    onShowList={showList} onDeleteList={removeList} onViewWish={wish => record(wish, 'view')} onOutbound={outbound} />
 {/if}
 
 {#if notice && modal !== 'share'}<div class="toast" role="status">{notice}</div>{/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
+  import './photo.css';
+  import Icon from '../../shared/Icon.svelte';
 
   interface Props {
     image?: string;

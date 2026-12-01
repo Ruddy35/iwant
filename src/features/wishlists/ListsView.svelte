@@ -1,8 +1,9 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
-  import { countLabel } from './format.ts';
+  import './collection.css';
+  import Icon from '../../shared/Icon.svelte';
+  import { countLabel } from '../../shared/format.ts';
 
-  import type { ListSummary, Wishlist } from './types.ts';
+  import type { ListSummary, Wishlist } from '../../shared/types.ts';
 
   interface Props {
     personal: ListSummary[];

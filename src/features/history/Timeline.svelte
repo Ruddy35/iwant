@@ -1,9 +1,9 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
+  import Icon from '../../shared/Icon.svelte';
   import type { ComponentProps } from 'svelte';
-  import { formatDate, formatTimestamp } from './format.ts';
+  import { formatDate, formatTimestamp } from '../../shared/format.ts';
 
-  import type { ActivityActor, ActivityEvent, ActivityType } from './types.ts';
+  import type { ActivityActor, ActivityEvent, ActivityType } from '../../shared/types.ts';
 
   interface Props {
     events: ActivityEvent[];

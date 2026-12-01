@@ -1,0 +1,70 @@
+.wishes { margin-top: clamp(28px, 4.5vw, 49px); }
+.section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+
+.section-title h2 { font-size: clamp(1.66rem, 3vw, 2.3rem); letter-spacing: -.065em; line-height: 1.05; font-weight: 800; }
+
+.filters { display: flex; gap: 4px; flex-wrap: wrap; }
+.filters button { padding-inline: 12px; }
+.wish-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
+.wish-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.wish-image button:focus-visible, .wish-image:focus-visible { outline-offset: -5px; }
+.reservation {
+  z-index: 1;
+  position: absolute;
+  inset: 10px auto auto 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #23300a;
+  background: #e5f5b8;
+  font-size: .76rem;
+  font-weight: 800;
+}
+.wish-content { display: flex; flex: 1; align-items: start; flex-direction: column; gap: 8px; padding: 16px; }
+.wish-content h3 { font-size: 1.11rem; font-weight: 800; line-height: 1.25; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.wish-note { color: var(--muted); font-size: .87rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.wish-actions { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; margin-top: auto; padding-top: 3px; }
+.wish-actions .button { min-height: 38px; padding-inline: 9px; font-size: .79rem; }
+.wish-actions .card-edit { margin-left: auto; }
+.reserve-button { background: var(--accent); color: var(--hero-ink); }
+.reserve-button:hover { background: #d0ef58; }
+
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 20px;
+  font-size: .82rem;
+  color: var(--muted);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+}
+
+@media (max-width: 780px) {
+  .wish-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 530px) {
+  .wish-grid { gap: 10px; }
+  .wish-content { padding: 10px; }
+  .wish-content h3 { font-size: .99rem; }
+  .wish-note { font-size: .79rem; }
+  .wish-actions .button { padding-inline: 7px; font-size: .74rem; }
+  .filters button { padding: 7px 10px; font-size: .79rem; }
+}
+
+@media (max-width: 350px) {
+  .wish-grid { grid-template-columns: minmax(0, 1fr); }
+}

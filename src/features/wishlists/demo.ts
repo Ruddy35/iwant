@@ -1,4 +1,4 @@
-import type { Wishlist } from './types.ts';
+import type { Wishlist } from '../../shared/types.ts';
 
 export const demo: Wishlist = {
   id: 'demo',

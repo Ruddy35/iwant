@@ -1,10 +1,12 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
+  import './hero.css';
+  import './wishes.css';
+  import Icon from '../../shared/Icon.svelte';
   import WishPhoto from './WishPhoto.svelte';
-  import { countLabel, formatDate } from './format.ts';
-  import { openExternal } from './telegram.ts';
+  import { countLabel, formatDate } from '../../shared/format.ts';
+  import { openExternal } from '../../platform/telegram.ts';
 
-  import type { ModalType, Wish, WishFilter, Wishlist } from './types.ts';
+  import type { ModalType, Wish, WishFilter, Wishlist } from '../../shared/types.ts';
 
   interface Props {
     list: Wishlist;

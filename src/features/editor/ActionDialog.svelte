@@ -1,10 +1,11 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
-  import WishPhoto from './WishPhoto.svelte';
+  import './dialog.css';
+  import Icon from '../../shared/Icon.svelte';
+  import WishPhoto from '../wishlists/WishPhoto.svelte';
   import PreviewEditor from './PreviewEditor.svelte';
-  import { formatDate } from './format.ts';
+  import { formatDate } from '../../shared/format.ts';
 
-  import type { EditorForm, ModalType, Wish, Wishlist } from './types.ts';
+  import type { EditorForm, ModalType, Wish, Wishlist } from '../../shared/types.ts';
 
   interface Props {
     dialog: HTMLDialogElement | null;
