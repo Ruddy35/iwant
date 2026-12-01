@@ -166,8 +166,9 @@ function imageType(data: Buffer) {
   return '';
 }
 
+type StoreImage = (data: Buffer, mediaType: string) => Promise<string>;
+
 async function cacheImage(data: Buffer) {
-  if (!imageType(data)) return '';
   const id = createHash('sha256').update(data).digest('hex');
   await mkdir(previewDirectory, { recursive: true });
   const temporary = resolve(previewDirectory, `.${randomUUID()}`);
@@ -182,14 +183,16 @@ async function cacheImage(data: Buffer) {
   return imagePrefix + id;
 }
 
-async function downloadImage(url: URL, signal: AbortSignal) {
+async function downloadImage(url: URL, signal: AbortSignal, store: StoreImage) {
   const { response } = await getResponse(url, signal, 'image/avif,image/webp,image/png,image/jpeg,image/gif');
   const type = response.headers['content-type']?.split(';')[0].trim().toLowerCase();
   if (type && ![...rasterTypes, 'image/jpg', 'application/octet-stream'].includes(type)) {
     response.destroy();
     return '';
   }
-  return cacheImage(await readBody(response, imageLimit));
+  const data = await readBody(response, imageLimit);
+  const mediaType = imageType(data);
+  return mediaType ? store(data, mediaType) : '';
 }
 
 async function attempt<Result>(fetcher: (signal: AbortSignal) => Promise<Result>, fallback: Result): Promise<Result> {
@@ -208,12 +211,12 @@ export function isPreviewImagePath(value: unknown): value is string {
   return typeof value === 'string' && imagePathPattern.test(value);
 }
 
-export function savePreviewImage(url: unknown) {
+export function savePreviewImage(url: unknown, store: StoreImage = cacheImage) {
   if (isPreviewImagePath(url)) return Promise.resolve(url);
-  return attempt(signal => downloadImage(parseUrl(url), signal), '');
+  return attempt(signal => downloadImage(parseUrl(url), signal, store), '');
 }
 
-export async function uploadPreviewImage(req: IncomingMessage) {
+export async function uploadPreviewImage(req: IncomingMessage, store: StoreImage = cacheImage) {
   let type = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
   if (type === 'image/jpg') type = 'image/jpeg';
   if (!type || !rasterTypes.includes(type)) throw new HttpError(415, 'Выбери изображение JPEG, PNG, WebP, GIF или AVIF.');
@@ -230,10 +233,10 @@ export async function uploadPreviewImage(req: IncomingMessage) {
   }
   const data = Buffer.concat(chunks, length);
   if (imageType(data) !== type) throw new HttpError(400, 'Не удалось прочитать изображение.');
-  return cacheImage(data);
+  return store(data, type);
 }
 
-export function getLinkPreview(input: unknown): Promise<LinkPreview> {
+export function getLinkPreview(input: unknown, store: StoreImage = cacheImage): Promise<LinkPreview> {
   return attempt(async signal => {
     const { response, url } = await getResponse(parseUrl(input), signal, 'text/html,application/xhtml+xml');
     const contentType = response.headers['content-type']?.toLowerCase() || '';
@@ -248,7 +251,7 @@ export function getLinkPreview(input: unknown): Promise<LinkPreview> {
     const { title, description, candidates } = parseMetadata(decoder.decode(content));
     let image = '';
     for (const candidate of candidates) {
-      try { image = await downloadImage(parseUrl(new URL(candidate, url).href), signal); } catch {}
+      try { image = await downloadImage(parseUrl(new URL(candidate, url).href), signal, store); } catch {}
       if (image || signal.aborted) break;
     }
     return { title, description, image };
