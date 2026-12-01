@@ -89,6 +89,7 @@ test('the legacy suggest action requires configuration and explicit consent befo
   assert.deepEqual(Object.keys(question.criteria).sort(), ['female', 'male', 'unknown']);
   assert.match(question.instructions, /prefer explicit self-description/);
   assert.match(question.instructions, /A display name or appearance alone is insufficient/);
+  assert.match(question.instructions, /When the bio is empty, a clear avatar and a consistent display name/);
 });
 
 test('a display name with no bio or photo makes no provider request', async () => {
