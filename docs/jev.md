@@ -6,7 +6,7 @@
 
 ## Данные Telegram
 
-Имя и необязательная фамилия берутся из проверенного `initData.user`. Если боту доступны описание профиля и фото, сервер запрашивает их через `getChat` и `getUserProfilePhotos`. Для скачивания выбранного фото используется `api.getFileContent` на стороне Telegram Serverless. [WebAppUser](https://core.telegram.org/bots/webapps#webappuser) · [Загрузка файлов и HTTP в Telegram Serverless](https://core.telegram.org/bots/serverless/#the-sdk)
+Имя и необязательная фамилия берутся из проверенного `initData.user`. Если боту доступны описание профиля и фото, сервер запрашивает их через `getChat` и `getUserProfilePhotos`. Если Bot API не вернул подходящее фото, Bunny может взять JPEG по подписанной ссылке Telegram из `initData.user.photo_url`. [WebAppUser](https://core.telegram.org/bots/webapps#webappuser) · [Загрузка файлов и HTTP в Telegram Serverless](https://core.telegram.org/bots/serverless/#the-sdk)
 
 В протоколе v1 действие `resolve` запускает автоматический подбор, `get` читает сохранённую настройку, `set` сохраняет ручной выбор. Действие `suggest` сохраняет контракт предыдущего клиента. По итогам подбора `selected` возвращает тему, `uncertain` открывает ручной выбор. При `pending` или `unavailable` клиент может открыть стандартную тему, оставив автоматический подбор доступным при следующем запуске. В базе хранятся тема и состояние попытки. Профиль и ответ модели обрабатываются в памяти. [Условия использования контента Telegram](https://telegram.org/tos/content-licensing) · [Правила для разработчиков ботов](https://telegram.org/tos/bot-developers#4-privacy) · [Правила TypeSafe](https://typesafe.ai/legal/acceptable-use-policy)
 
