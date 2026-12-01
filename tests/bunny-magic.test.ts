@@ -12,6 +12,7 @@ const endpoint = {
 };
 interface Template {
   id: string; name: string; imageDigest: string; imageTag: string; endpoints: typeof endpoint[];
+  imageName: string; imageNamespace: string; imageRegistryId: string;
   environmentVariables: {name: string; value: string}[];
 }
 
@@ -75,6 +76,10 @@ function fixture() {
       return result({id: state.app.id});
     }
     if (path === '/mc/apps/app-1' && method === 'GET') return result(state.app);
+    if (path === '/mc/apps/app-1/deploy' && method === 'POST') {
+      state.app!.status = 'active';
+      return result();
+    }
     if (path === '/mc/apps/app-1/containers/api-1' && method === 'PATCH') {
       Object.assign(state.app!.containerTemplates[0], body);
       return result(state.app!.containerTemplates[0]);
@@ -109,6 +114,72 @@ test('first deployment plans without writes, issues a database-only token, disab
   requests.length = 0;
   await applyMagic(config, release, second);
   assert.ok(requests.every(r => r.method === 'GET'));
+});
+
+function quickDeployFixture() {
+  const f = fixture();
+  f.config.appName = 'iwant';
+  f.state.db = db;
+  const container: Template = {
+    id: 'api-1', name: 'iwant', imageName: 'iwant', imageNamespace: 'owner', imageRegistryId: 'github',
+    imageTag: 'v0.5.0', imageDigest: '', endpoints: [endpoint],
+    environmentVariables: [{name: 'IWANT_DEPLOYMENT_OWNER', value: 'iwant'}],
+  };
+  f.state.app = {id: 'app-1', name: 'iwant', status: 'active', containerTemplates: [container]};
+  return {...f, container};
+}
+
+test('Quick Deploy adopts an owned app-named container, pins its image and reuses its endpoint', async () => {
+  const {config, container, requests, deploy} = quickDeployFixture();
+  assert.equal(await deploy(), 'https://mc-example.bunny.run');
+  assert.equal(container.imageDigest, release.image.split('@')[1]);
+  assert.ok(container.environmentVariables.some(v => v.name === 'BUNNY_DATABASE_TOKEN'));
+  assert.deepEqual(requests.filter(r => r.path.startsWith('/mc/') && r.method !== 'GET')
+    .map(r => [r.method, r.path]), [['PATCH', '/mc/apps/app-1/containers/api-1']]);
+  assert.deepEqual((await inspectMagic(config, release)).changes, []);
+});
+
+test('a failing app is redeployed after its environment patch only when the latest status still requires it', async t => {
+  for (const status of ['failing', 'inactive', 'progressing', 'active']) {
+    await t.test(status, async () => {
+      const {state, config, requests} = quickDeployFixture();
+      state.app!.status = 'failing';
+      const fetch = config.fetch!;
+      config.fetch = async (url, init) => {
+        const response = await fetch(url, init);
+        if (init?.method === 'PATCH') state.app!.status = status;
+        return response;
+      };
+      const plan = await inspectMagic(config, release);
+      assert.ok(plan.changes.some(c => c.resource === 'Magic app' && c.from === 'failing' && c.to === 'active'));
+      assert.equal(await applyMagic(config, release, plan), 'https://mc-example.bunny.run');
+      const writes = requests.filter(r => r.path.startsWith('/mc/') && r.method !== 'GET').map(r => r.path);
+      const patch = '/mc/apps/app-1/containers/api-1';
+      assert.deepEqual(writes, ['failing', 'inactive'].includes(status) ? [patch, '/mc/apps/app-1/deploy'] : [patch]);
+    });
+  }
+});
+
+test('Quick Deploy rejects name, owner, repository, template and endpoint conflicts even with an explicit app ID', async t => {
+  for (const [reason, change, error] of [
+    ['wrong app name', f => {f.state.app!.name = 'another';}, /Cannot adopt/],
+    ['wrong container name', f => {f.container.name = 'web';}, /Cannot adopt/],
+    ['missing owner', f => {f.container.environmentVariables = [];}, /Cannot adopt/],
+    ['different owner', f => {f.container.environmentVariables[0].value = 'another';}, /Cannot adopt/],
+    ['different image name', f => {f.container.imageName = 'another';}, /Cannot adopt/],
+    ['different image namespace', f => {f.container.imageNamespace = 'another';}, /Cannot adopt/],
+    ['different registry', f => {f.container.imageRegistryId = 'another';}, /Cannot adopt/],
+    ['multiple containers', f => {f.state.app!.containerTemplates.push(f.container);}, /single container/],
+    ['unrelated endpoint', f => {f.container.endpoints = [{...endpoint, displayName: 'web'}];}, /conflicting public endpoints/],
+  ] satisfies [string, (f: ReturnType<typeof quickDeployFixture>) => void, RegExp][]) {
+    await t.test(reason, async () => {
+      const f = quickDeployFixture();
+      f.config.appId = f.state.app!.id;
+      change(f);
+      await assert.rejects(f.deploy(), error);
+      assert.ok(f.requests.every(r => r.method === 'GET'));
+    });
+  }
 });
 
 test('restoring a missing CDN endpoint also omits Anycast-only port mapping fields', async () => {
