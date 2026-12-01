@@ -90,7 +90,7 @@ async function main() {
     release, publicUrl: edge.publicUrl, backendOrigin: backend.backendOrigin,
     targets: { pullZoneId: cdn.pullZoneId, storageZoneId: cdn.storageZoneId, appName: magic.appName,
       appId: backend.state.appId, databaseName: magic.databaseName, databaseId: backend.state.database.id,
-      region: magic.region, databaseRegion: magic.databaseRegion, registryId: magic.registryId,
+      region: magic.region, databaseRegion: magic.databaseRegion, registryId: backend.state.registryId,
       telegramBotUsername: magic.telegramBotUsername },
     changes: [...backend.changes, ...edge.changes, ...telegramPlan.profile.changes, ...telegramPlan.avatar.changes],
     purge: edge.state.purge,
