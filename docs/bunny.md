@@ -23,6 +23,8 @@
 | `BUNNY_DATABASE_TOKEN`, `BUNNY_STORAGE_PASSWORD` | Опциональные секреты | Токен существующей базы и пароль Storage Zone при отдельной выдаче |
 | `JEV_API_KEY` | Опциональный секрет | Ключ провайдера оформления |
 
+Для `TELEGRAM_BOT_USERNAME`, `BUNNY_PULL_ZONE_ID`, `BUNNY_STORAGE_ZONE_ID` и `BUNNY_REGION` используй **Environment variables**. Если переменная пуста или отсутствует, workflow использует одноимённый секрет.
+
 Magic Containers и Bunny Database должны быть доступны в аккаунте. Первый `apply` может создать оба ресурса. Если база уже создана, укажи её явный ID. Токен для записи в базу создаётся через API, если у контейнера его ещё нет и оператор не передал свой. [Magic Containers API](https://bunny.net/docs/magic-containers/api-reference) · [Database API](https://bunny.net/docs/database/api-reference)
 
 ## План и применение
