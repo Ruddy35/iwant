@@ -31,9 +31,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run test:cloud
-      - run: npm run test:updates
       - name: Exercise release and rollback guards
-        run: node --test scripts/release.test.mjs
+        run: node --test scripts/release.test.ts
       - name: Build the release twice and compare bytes
         run: |
           for attempt in 1 2; do

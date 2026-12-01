@@ -59,4 +59,4 @@ jobs:
           CURRENT_TAG: ${{ inputs.current }}
           EXPECTED_REVISION: ${{ inputs.revision }}
           MIGRATION: ${{ inputs.migration }}
-        run: node scripts/release-deploy.mjs
+        run: node scripts/release-deploy.ts
