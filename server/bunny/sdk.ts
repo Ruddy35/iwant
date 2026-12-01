@@ -1,4 +1,5 @@
 /// <reference path="../../cloud/sdk.d.ts" />
+import { downloadPhoto } from './telegram-photo.ts';
 import { HttpError } from '../http.ts';
 export { db } from './database.ts';
 
@@ -27,22 +28,6 @@ export const api: typeof import('sdk').api = {
   async getFileContent(fileId) {
     const { file_path: path } = await botRequest<{ file_path?: string }>('getFile', { file_id: fileId });
     if (!path || !/^[\w./-]+$/.test(path) || path.includes('..')) throw new Error('Invalid Telegram file.');
-    const response = await globalThis.fetch('https://api.telegram.org/file/bot' + process.env.TELEGRAM_BOT_TOKEN + '/' + path,
-      { signal: AbortSignal.timeout(10000), redirect: 'error' });
-    if (!response.ok || !response.body) throw new Error('Telegram profile photo unavailable.');
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 2 * 1024 * 1024) {
-        await reader.cancel();
-        throw new Error('Telegram profile photo too large.');
-      }
-      chunks.push(value);
-    }
-    return Buffer.concat(chunks, size);
+    return downloadPhoto('https://api.telegram.org/file/bot' + process.env.TELEGRAM_BOT_TOKEN + '/' + path);
   },
 };

@@ -25,9 +25,9 @@ export function verifiedTelegramUser(initData: string | string[] | undefined) {
   const age = Math.floor(Date.now() / 1000) - Number(params.get('auth_date'));
   if (!timingSafeEqual(signature, Buffer.from(hash, 'hex')) || !Number.isFinite(age) || age < -60 || age > 86400) return null;
   try {
-    const { id, first_name, last_name, username } = JSON.parse(params.get('user') || 'null') as Record<string, unknown>;
+    const { id, first_name, last_name, username, photo_url } = JSON.parse(params.get('user') || 'null') as Record<string, unknown>;
     if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return null;
-    return { id, first_name, last_name, username };
+    return { id, first_name, last_name, username, photo_url };
   } catch {
     return null;
   }

@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
+import jpeg from 'jpeg-js';
 import { createClient, initData, testBotToken } from './harness.ts';
 import type { HomeResponse, HistoryResponse, Wishlist } from '../src/shared/types.ts';
 
@@ -104,6 +105,10 @@ test('Bunny HTTP preserves signed v1 lists, reservations, history, private photo
 
   const originalFetch = globalThis.fetch;
   const upstream: string[] = [];
+  const signedPhoto = 'https://t.me/i/userpic/320/Synthetic_avatar-123.jpg';
+  const signedBytes = jpeg.encode({ width: 320, height: 320, data: Buffer.alloc(320 * 320 * 4, 255) }).data;
+  const photosRead: string[] = [];
+  const jevPhotos: string[] = [];
   const remote = t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.origin === origin) return originalFetch(input, init);
@@ -112,7 +117,13 @@ test('Bunny HTTP preserves signed v1 lists, reservations, history, private photo
       if (method === 'getChat') return Response.json({ ok: true, result: { bio: 'I am a woman.' } });
       if (method === 'getUserProfilePhotos') return Response.json({ ok: true, result: { photos: [] } });
     }
+    if (url.href === signedPhoto) {
+      photosRead.push(url.href);
+      return new Response(Uint8Array.from(signedBytes));
+    }
     assert.equal(url.href, 'https://api.typesafe.ai/v1/systemone');
+    const body = JSON.parse(String(init?.body));
+    if (body.assets) jevPhotos.push(body.assets[body.state.profile_avatar].data_base64);
     upstream.push(new Headers(init?.headers).get('Authorization') || '');
     return Response.json({ answers: { profile: {
       type: 'choice', choice: 'female', confidence: .8, probabilities: { male: .02, female: .96, unknown: .02 },
@@ -129,6 +140,11 @@ test('Bunny HTTP preserves signed v1 lists, reservations, history, private photo
         { look: 'editorial', tone: 'rose', autoAvailable: false, status: 'selected' });
     }
     assert.deepEqual(upstream, ['Bearer test-jev-key']);
+    const signed = initData(ownerId + 3, 'Fixture', 0, '', signedPhoto);
+    await createClient(origin, signed.replace('Synthetic_avatar', 'Altered_avatar')).json('/appearance', 'POST', resolve, 401);
+    await createClient(origin, signed).json('/appearance', 'POST', { ...resolve, photo_url: signedPhoto.replace('Synthetic', 'Body') });
+    assert.deepEqual(photosRead, [signedPhoto]);
+    assert.deepEqual(jevPhotos, [signedBytes.toString('base64')]);
   } finally {
     delete process.env.JEV_API_KEY;
     remote.mock.restore();

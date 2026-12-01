@@ -2,7 +2,10 @@ import { EndpointError } from 'sdk';
 
 export type Fields = Record<string, unknown>;
 export interface Actor { id: string; label: string }
-export interface InvocationContext { initData?: { user?: { id?: unknown; first_name?: unknown; last_name?: unknown; username?: unknown } } }
+export interface InvocationContext {
+  initData?: { user?: { id?: unknown; first_name?: unknown; last_name?: unknown; username?: unknown } };
+  loadSignedAvatar?: () => Promise<Uint8Array | undefined>;
+}
 
 export function fail(status: number, message: string): never {
   throw new EndpointError(message, { status });

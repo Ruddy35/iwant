@@ -7,7 +7,6 @@ export interface ProfileEvidence {
   name: string;
   bio: string;
   photo?: Uint8Array;
-  incomplete: boolean;
 }
 
 async function loadAvatar(id: number) {
@@ -27,14 +26,10 @@ export async function loadTelegramProfile(ctx: InvocationContext): Promise<Profi
   const id = Number(ctx.initData?.user?.id);
   const name = [ctx.initData?.user?.first_name, ctx.initData?.user?.last_name]
     .filter(value => typeof value === 'string').join(' ').trim().slice(0, 128);
-  const [bio, photo] = await Promise.allSettled([
-    api.getChat({ chat_id: id }).then(chat => typeof chat.bio === 'string' ? chat.bio.slice(0, 256) : ''),
-    loadAvatar(id),
+  const [bio, photo] = await Promise.all([
+    api.getChat({ chat_id: id }).then(chat => typeof chat.bio === 'string' ? chat.bio.slice(0, 256).trim() : '').catch(() => ''),
+    loadAvatar(id).catch(() => undefined)
+      .then(photo => photo ?? ctx.loadSignedAvatar?.().catch(() => undefined)),
   ]);
-  return {
-    name,
-    bio: bio.status === 'fulfilled' ? bio.value.trim() : '',
-    photo: photo.status === 'fulfilled' ? photo.value : undefined,
-    incomplete: bio.status === 'rejected' || photo.status === 'rejected',
-  };
+  return { name, bio, photo };
 }
