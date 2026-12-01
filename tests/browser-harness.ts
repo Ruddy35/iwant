@@ -7,6 +7,7 @@ type TelegramFixture = {
   id: number;
   start?: string;
   version?: string;
+  writeAccess?: 'allowed' | 'declined' | 'pending';
 };
 
 export function launchChromium() {
@@ -20,19 +21,26 @@ export function mockTelegram(context: BrowserContext, fixture?: TelegramFixture)
   });
 }
 
-function createTelegramScript({ platform, id, start = 'list_demo', version = '9.1' }: TelegramFixture) {
+function createTelegramScript({ platform, id, start = 'list_demo', version = '9.1', writeAccess }: TelegramFixture) {
   return `
     const calls = window.telegramCalls = [];
     const events = new EventTarget();
     window.Telegram = { WebApp: {
       initData: ${JSON.stringify(initData(id, 'Тестовый гость', 0, start))},
-      initDataUnsafe: { start_param: ${JSON.stringify(start)} },
+      initDataUnsafe: {
+        start_param: ${JSON.stringify(start)},
+        user: { allows_write_to_pm: ${writeAccess === 'allowed'} },
+      },
       version: ${JSON.stringify(version)},
       platform: ${JSON.stringify(platform)},
       colorScheme: 'light',
       isFullscreen: false,
       isVersionAtLeast: min => parseFloat(${JSON.stringify(version)}) >= parseFloat(min),
       ready: () => calls.push('ready'),
+      ${writeAccess ? `requestWriteAccess(callback) {
+        calls.push('requestWriteAccess');
+        if (${writeAccess === 'declined'}) queueMicrotask(() => callback?.(false));
+      },` : ''}
       expand: () => calls.push('expand'),
       requestFullscreen() {
         calls.push('fullscreen');

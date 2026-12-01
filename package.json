@@ -14,7 +14,7 @@
     "check:node": "tsc --project tsconfig.node.json && tsc --project tsconfig.test.json",
     "test": "npm run test:api && npm run test:browser",
     "test:api": "node --test tests/api.test.ts",
-    "test:browser": "npm run build && node --test --test-concurrency=1 tests/browser.test.ts tests/update.test.ts",
+    "test:browser": "npm run build && node --test --test-concurrency=1 tests/browser.test.ts tests/telegram-write-access.test.ts tests/update.test.ts",
     "benchmark": "node benchmarks/run.ts",
     "build:cloud": "vite build --mode telegram && node scripts/build-cloud.ts",
     "check:cloud": "tsc --project tsconfig.cloud.json",

@@ -8,7 +8,7 @@
   import WishlistView from '../features/wishlists/WishlistView.svelte';
   import { createHistory } from '../features/history/history.svelte.ts';
   import { api } from '../platform/api.ts';
-  import { haptic, initTelegram, openExternal, shareUrl } from '../platform/telegram.ts';
+  import { haptic, initTelegram, openExternal, requestBotWriteAccess, shareUrl } from '../platform/telegram.ts';
   import type { TelegramBackButton } from '../platform/telegram.ts';
   import type { HomeResponse, ListSummary, ModalType, Wish, WishFilter, Wishlist } from '../shared/types.ts';
 
@@ -165,6 +165,7 @@
     const cleanupTheme = initTelegram(button => {
       backButton = button;
       backButton?.onClick(back);
+      requestBotWriteAccess();
     });
     window.addEventListener('popstate', load);
     void load();
