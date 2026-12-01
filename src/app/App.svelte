@@ -274,7 +274,7 @@
 </main>
 
 {#if Editor}
-  <Editor bind:this={editor} bind:list bind:modal {shareLink} {notice} {notify}
+  <Editor bind:this={editor} bind:list bind:modal hasNativeBack={Boolean(backButton)} {shareLink} {notice} {notify}
     onShowList={showList} onDeleteList={removeList} onViewWish={wish => record(wish, 'view')} onOutbound={outbound} />
 {/if}
 

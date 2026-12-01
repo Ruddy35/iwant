@@ -24,7 +24,7 @@ test('the Bunny SPA uses signed same-origin API traffic and loads private pictur
   })).status(), 200);
   const bytes = await readFile('public/demo/watch.webp');
   const signedCalls: string[] = [];
-  await mockTelegram(context, { platform: 'web', id: seedTelegramId, start: '' });
+  await mockTelegram(context, { platform: 'web', id: seedTelegramId, start: '', version: '6.0' });
   await context.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (route.request().headers()['x-telegram-init-data']) signedCalls.push(path);
@@ -46,6 +46,12 @@ test('the Bunny SPA uses signed same-origin API traffic and loads private pictur
   await image.evaluate((element: HTMLImageElement) => element.decode());
   assert.equal(await image.evaluate((element: HTMLImageElement) => element.naturalWidth > 0), true);
   for (const path of [picture, '/api/home', '/api/appearance']) assert.ok(signedCalls.includes(path), path);
+
+  await page.getByRole('button', { name: 'Подарок с фото', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Подарок с фото' });
+  await details.getByRole('button', { name: 'Назад к списку' }).click();
+  await details.waitFor({ state: 'hidden' });
+  await page.getByRole('heading', { name: 'Вишлист Bunny', exact: true }).waitFor();
 });
 
 test('first launches use the default until resolution succeeds and recover saved tones from the previous API', async t => {

@@ -14,12 +14,22 @@ type Invoke = (endpoint: string, data: object) => Promise<Outcome>;
 async function bridge(context: BrowserContext, user: number, invoke: Invoke) {
   await context.exposeFunction('invokeWishlistFixture', invoke);
   await context.addInitScript(userId => {
+    const backEvents = new EventTarget();
+    let backVisible = false;
+    window.addEventListener('press-telegram-back', () => {
+      if (backVisible) backEvents.dispatchEvent(new Event('click'));
+    });
     const scope = window as typeof window & { invokeWishlistFixture: Invoke; Telegram?: object };
     scope.Telegram = { WebApp: {
       initData: new URLSearchParams({ user: JSON.stringify({ id: userId }) }).toString(),
       platform: 'web',
       colorScheme: 'light',
       ready() {}, expand() {}, onEvent() {}, offEvent() {},
+      BackButton: {
+        show() { backVisible = true; }, hide() { backVisible = false; },
+        onClick(handler: () => void) { backEvents.addEventListener('click', handler); },
+        offClick(handler: () => void) { backEvents.removeEventListener('click', handler); },
+      },
       Serverless: {
         call(endpoint: string, data: object, callback: (error: Error | null, result: unknown) => void) {
           void scope.invokeWishlistFixture(endpoint, JSON.parse(JSON.stringify(data))).then(result => {
@@ -118,7 +128,12 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
   assert.equal(await friend.getByRole('dialog').count(), 0);
   await friend.getByRole('button', { name: 'Наручные часы' }).click();
   const details = friend.getByRole('dialog', { name: 'Наручные часы' });
-  await details.getByRole('button', { name: 'Закрыть' }).click();
+  await details.getByRole('heading', { name: 'Наручные часы' }).waitFor();
+  assert.equal(await details.getByText('Список Telegram', { exact: true }).count(), 0);
+  assert.equal(await details.getByRole('button', { name: /Закрыть|Назад к списку/ }).count(), 0);
+  await friend.evaluate(() => window.dispatchEvent(new Event('press-telegram-back')));
+  await details.waitFor({ state: 'hidden' });
+  await friend.getByRole('heading', { name: 'Список Telegram', exact: true }).waitFor();
   const date = futureDate();
   await friend.getByRole('button', { name: 'Забронировать', exact: true }).click();
   await friend.getByRole('dialog').getByLabel('Дата подарка').fill(date);
@@ -184,4 +199,15 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
     [{ v: 1, action: 'resolve' }]);
   assert.deepEqual(jevFixture.chatReads, [502, 503]);
   assert.equal(jevFixture.calls.length, 2);
+
+  await firstVisit.goto(server.origin + '/?list=example');
+  const demoWish = 'Камера моментальной печати';
+  await firstVisit.getByRole('button', { name: demoWish, exact: true }).click();
+  const demoDetails = firstVisit.getByRole('dialog', { name: demoWish });
+  await demoDetails.getByRole('heading', { name: demoWish }).waitFor();
+  assert.equal(await demoDetails.getByText('На день рождения', { exact: true }).count(), 0);
+  assert.equal(await demoDetails.getByRole('button', { name: /Закрыть|Назад к списку/ }).count(), 0);
+  await firstVisit.evaluate(() => window.dispatchEvent(new Event('press-telegram-back')));
+  await demoDetails.waitFor({ state: 'hidden' });
+  await firstVisit.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
 });
