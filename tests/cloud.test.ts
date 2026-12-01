@@ -101,3 +101,57 @@ test('concurrent wish edits, booking, cancellations, private history and paging'
   const leftovers = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM wishlist_activity WHERE list_id = :list', { ':list': created.id });
   assert.equal(leftovers?.n, 0);
 });
+
+test('v1 client can edit existing data after an additive SQLite migration and retain newer fields', async () => {
+  const owner = 3200;
+  const guest = 3201;
+  const list = await call(owner, 'POST', '/lists', { title: 'Existing list' });
+  const path = '/lists/' + list.id;
+  const before = (await call(owner, 'POST', path + '/wishes', {
+    title: 'Gift', price: '€20', note: 'Blue', url: 'https://example.org/gift', image: '',
+  })).wishes[0];
+  const wishPath = path + '/wishes/' + before.id;
+  await call(guest, 'PUT', wishPath + '/reserve', { date: '2111-03-31' });
+  const history = await call<HistoryResponse>(owner, 'GET', path + '/history');
+
+  // Model the next release adding a nullable column, an index and private per-wish data.
+  await db.run('ALTER TABLE wishlist_lists ADD COLUMN delivery_group TEXT');
+  await db.run('CREATE INDEX wishlist_delivery_group ON wishlist_lists(delivery_group)');
+  await db.run(`UPDATE wishlist_lists SET delivery_group = 'west',
+    wishes = json_set(wishes, '$[0].supplier', json(:supplier)), revision = revision + 1 WHERE id = :id`,
+  { ':supplier': '{"code":"private","variants":[1,2]}', ':id': list.id });
+
+  // An already-open v1 client only knows the editable fields from before the migration.
+  const updated = await call(owner, 'PATCH', wishPath, {
+    title: 'Updated gift', note: before.note, price: before.price, url: before.url, image: before.image,
+  });
+  assert.equal(updated.id, list.id);
+  assert.deepEqual(updated.wishes[0], { ...before, title: 'Updated gift', reserved: true, date: '2111-03-31' });
+  const raw = await db.get<{ delivery_group: string; wishes: string }>(
+    'SELECT delivery_group, wishes FROM wishlist_lists WHERE id = :id', { ':id': list.id },
+  );
+  assert.equal(raw?.delivery_group, 'west');
+  assert.deepEqual(JSON.parse(raw.wishes)[0].supplier, { code: 'private', variants: [1, 2] });
+  const shared = await call(3202, 'GET', path + '?record=0');
+  assert.equal(shared.editable, false);
+  assert.equal(shared.wishes[0].date, '');
+  assert.equal('supplier' in shared.wishes[0], false);
+  assert.deepEqual(await call(owner, 'GET', path + '/history'), history);
+  assert.ok((await call(guest, 'DELETE', wishPath + '/reserve')).wishes.every(w => !w.reserved));
+  const fresh = await call(owner, 'POST', '/lists', { title: 'After migration' });
+  assert.notEqual(fresh.id, list.id);
+});
+
+test('optional ifMatch rejects a concurrent edit to the same wish', async () => {
+  const owner = 3300;
+  const list = await call(owner, 'POST', '/lists', { title: 'List' });
+  const path = '/lists/' + list.id;
+  const original = (await call(owner, 'POST', path + '/wishes', { title: 'Original' })).wishes[0];
+  const wishPath = path + '/wishes/' + original.id;
+  const changes = await Promise.allSettled(['First', 'Second'].map(title =>
+    call(owner, 'PATCH', wishPath, { title, ifMatch: original })));
+  assert.equal(changes.filter(result => result.status === 'fulfilled').length, 1);
+  assert.ok(changes.some(result => result.status === 'rejected' && status(409)(result.reason)));
+  await assert.rejects(call(owner, 'PATCH', wishPath, { title: 'Third', ifMatch: original }), status(409));
+  await assert.rejects(call(owner, 'PATCH', wishPath, { title: 'Invalid', ifMatch: {} }), status(400));
+});

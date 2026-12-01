@@ -2,7 +2,7 @@ import { db } from 'sdk';
 import type { ListSummary, Wish, Wishlist } from '../../src/shared/types.ts';
 import { demo, demos, example } from './demo.ts';
 import { normalizeWishImage } from './preview.ts';
-import { fail, field, webUrl } from './validation.ts';
+import { fail, field, fields, webUrl } from './validation.ts';
 import type { Actor, Fields } from './validation.ts';
 
 export interface ListRow {
@@ -53,7 +53,9 @@ export async function presentList(list: ListRow, user: Actor): Promise<Wishlist>
   const wishes = listWishes(list).map(wish => {
     const booking = byWish.get(wish.id);
     const mine = booking?.userId === user.id;
-    return { ...wish, reserved: Boolean(booking), mine, date: (mine || editable) && booking ? booking.date : '' };
+    const { id, title, note, price, url, image } = wish;
+    return { id, title, note, price, url, image, reserved: Boolean(booking), mine,
+      date: (mine || editable) && booking ? booking.date : '' };
   });
   return { id: list.id, title: list.title, source: list.source, note: list.note, editable, wishes };
 }
@@ -115,9 +117,21 @@ export async function deleteList(id: string, user: Actor) {
   return { deleted: true };
 }
 
+const editableWishFields = ['title', 'note', 'price', 'url', 'image'] as const;
+
+function expectedWish(value: unknown) {
+  if (value === undefined) return;
+  const expected = fields(value);
+  if (editableWishFields.some(key => typeof expected[key] !== 'string')) {
+    fail(400, 'Нужны исходные значения полей желания.');
+  }
+  return expected;
+}
+
 export async function changeWish(id: string, user: Actor, wishId: string | undefined, input: Fields | null) {
   let list = await ownList(id, user);
   const previous = wishId && input ? storedWish(list, wishId) : undefined;
+  const expected = wishId && input ? expectedWish(input.ifMatch) : undefined;
   const itemId = wishId || await newId();
   const item = input && {
     id: itemId, title: field(input.title, 120, true), note: field(input.note, 600),
@@ -130,7 +144,14 @@ export async function changeWish(id: string, user: Actor, wishId: string | undef
     if (wishId && item && index < 0) fail(404, 'Желание не найдено.');
     if (!item && index < 0) return presentList(list, user);
     if (!item) wishes.splice(index, 1);
-    else if (wishId) wishes[index] = item;
+    else if (wishId) {
+      const current = wishes[index];
+      if (expected && editableWishFields.some(key => current[key] !== expected[key])) {
+        fail(409, 'Желание уже изменилось. Открой его заново.');
+      }
+      // Merge into the latest revision, retaining fields written by a newer release.
+      wishes[index] = { ...current, ...item };
+    }
     else wishes.unshift(item);
     const result = await db.run(`UPDATE wishlist_lists SET wishes = :wishes, revision = revision + 1
       WHERE id = :id AND owner = :owner AND deleted = 0 AND revision = :revision`, {
