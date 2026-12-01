@@ -33,6 +33,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tgcloud/cli": "0.2.0",
     "@types/node": "^22.20.7",
+    "jpeg-js": "0.4.4",
     "playwright": "^1.65.1",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
