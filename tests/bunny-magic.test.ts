@@ -59,7 +59,17 @@ function fixture() {
     if (path === '/mc/apps' && method === 'GET') return result({items: state.app ? [state.app] : []});
     if (path === '/mc/apps' && method === 'POST') {
       const [template] = body.containerTemplates;
+      assert.deepEqual(body.regionSettings, {allowedRegionIds: ['DE'], requiredRegionIds: ['DE'], maxAllowedRegions: 1});
+      assert.deepEqual(body.autoScaling, {min: 1, max: 1});
+      assert.equal(body.rollingUpdateFailurePolicy, 'rollback');
+      assert.deepEqual(body.volumes, []);
+      assert.deepEqual(template.volumeMounts, []);
+      assert.equal(template.image, `ghcr.io/owner/iwant:v0.5.0@sha256:${'a'.repeat(64)}`);
       assert.equal(template.imagePullPolicy, 'always');
+      assert.deepEqual(template.probes.readiness, {
+        httpGet: {request: {portNumber: 8080, path: '/healthz'}},
+        initialDelaySeconds: null, periodSeconds: null, timeoutSeconds: null, failureThreshold: null, successThreshold: null,
+      });
       assert.deepEqual(template.endpoints[0].cdn.portMappings, [{containerPort: 8080}]);
       state.app = {id: 'app-1', name: body.name, status: 'active', containerTemplates: [{...template, id: 'api-1', endpoints: [endpoint]}]};
       return result({id: state.app.id});
@@ -194,34 +204,36 @@ test('create validation reports only recognized field names and error codes', as
   await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request (validationFailed, protocols, imagePullPolicy)'});
 });
 
-test('opt-in create diagnostics encrypt the validation body after redacting submitted credentials', async t => {
-  const {publicKey, privateKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
-  reportKey(t, publicKey.export({format: 'der', type: 'spki'}).toString('base64'));
-  const {config, deploy} = fixture();
-  const original = config.fetch!;
-  config.fetch = async (url, init) => {
-    if (new URL(String(url)).pathname === '/mc/apps' && init?.method === 'POST') {
-      return new Response('Invalid replica group. Echoed account-secret-value, new-db-secret-value and iwant_bot.', {
-        status: 422, headers: {'X-Private': 'private-header'},
-      });
-    }
-    return original(url, init);
-  };
-  await assert.rejects(deploy(), error => {
-    assert.ok(error instanceof Error);
-    const match = /^Bunny POST \/mc\/apps returned HTTP 422 [^\n]+\nBunny encrypted validation response: ([A-Za-z0-9_-]+)$/.exec(error.message);
-    assert.ok(match);
-    assert.doesNotMatch(error.message, /replica group|secret-value|iwant_bot|private-header/);
-    const envelope = Buffer.from(match[1], 'base64url');
-    const endKey = 2 + envelope.readUInt16BE();
-    const key = privateDecrypt({key: privateKey, oaepHash: 'sha256', padding: constants.RSA_PKCS1_OAEP_PADDING}, envelope.subarray(2, endKey));
-    const cipher = createDecipheriv('aes-256-gcm', key, envelope.subarray(endKey, endKey + 12));
-    cipher.setAuthTag(envelope.subarray(endKey + 12, endKey + 28));
-    const plaintext = Buffer.concat([cipher.update(envelope.subarray(endKey + 28)), cipher.final()]);
-    assert.equal(plaintext.toString(), 'Invalid replica group. Echoed [redacted], [redacted] and [redacted].');
-    return true;
+for (const status of [422, 500]) {
+  test(`opt-in create diagnostics encrypt HTTP ${status} bodies after redacting submitted credentials`, async t => {
+    const {publicKey, privateKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
+    reportKey(t, publicKey.export({format: 'der', type: 'spki'}).toString('base64'));
+    const {config, deploy} = fixture();
+    const original = config.fetch!;
+    config.fetch = async (url, init) => {
+      if (new URL(String(url)).pathname === '/mc/apps' && init?.method === 'POST') {
+        return new Response('Invalid replica group. Echoed account-secret-value, new-db-secret-value and iwant_bot.', {
+          status, headers: {'X-Private': 'private-header'},
+        });
+      }
+      return original(url, init);
+    };
+    await assert.rejects(deploy(), error => {
+      assert.ok(error instanceof Error);
+      const match = /^Bunny POST \/mc\/apps returned HTTP (?:422|500) [^\n]+\nBunny encrypted validation response: ([A-Za-z0-9_-]+)$/.exec(error.message);
+      assert.ok(match);
+      assert.doesNotMatch(error.message, /replica group|secret-value|iwant_bot|private-header/);
+      const envelope = Buffer.from(match[1], 'base64url');
+      const endKey = 2 + envelope.readUInt16BE();
+      const key = privateDecrypt({key: privateKey, oaepHash: 'sha256', padding: constants.RSA_PKCS1_OAEP_PADDING}, envelope.subarray(2, endKey));
+      const cipher = createDecipheriv('aes-256-gcm', key, envelope.subarray(endKey, endKey + 12));
+      cipher.setAuthTag(envelope.subarray(endKey + 12, endKey + 28));
+      const plaintext = Buffer.concat([cipher.update(envelope.subarray(endKey + 28)), cipher.final()]);
+      assert.equal(plaintext.toString(), 'Invalid replica group. Echoed [redacted], [redacted] and [redacted].');
+      return true;
+    });
   });
-});
+}
 
 test('diagnostic reports skip oversized bodies and validation failures on other requests', async t => {
   const {publicKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
@@ -256,7 +268,8 @@ test('an invalid diagnostic key preserves the standard validation error', async 
   await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request (required)'});
 });
 
-test('a retry after an ambiguous application creation response reuses the database and token', async () => {
+test('a retry after an ambiguous application creation response reuses the database and token', async t => {
+  reportKey(t);
   const {config, requests, deploy} = fixture();
   const original = config.fetch!;
   let interrupted = false;
@@ -264,11 +277,11 @@ test('a retry after an ambiguous application creation response reuses the databa
     const response = await original(url, init);
     if (!interrupted && init?.method === 'POST' && new URL(String(url)).pathname === '/mc/apps') {
       interrupted = true;
-      return new Response(null, {status: 503});
+      return new Response('server echoed telegram-secret-value', {status: 503});
     }
     return response;
   };
-  await assert.rejects(deploy(), /HTTP 503/);
+  await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 503 Service Unavailable'});
   assert.equal(await deploy(), 'https://mc-example.bunny.run');
   assert.equal(requests.filter(r => r.path === '/database/v3/databases' && r.method === 'POST').length, 1);
   assert.equal(requests.filter(r => r.path.endsWith('/auth/generate')).length, 1);
