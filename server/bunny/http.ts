@@ -7,6 +7,7 @@ import { verifiedTelegramUser } from '../auth.ts';
 import { HttpError, readJson, send } from '../http.ts';
 import { getLinkPreview, savePreviewImage, uploadPreviewImage } from '../previews.ts';
 import { readImage, storeImage } from './images.ts';
+import { loadSignedAvatar } from './telegram-photo.ts';
 
 async function route(req: IncomingMessage, res: ServerResponse) {
   const { pathname, search } = new URL(req.url || '/', 'http://localhost');
@@ -27,7 +28,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 
   if (pathname === '/api/appearance' && method === 'POST') {
     const payload = await readJson(req);
-    return send(res, await handleAppearance({ v: 1, ...payload }, ctx, async () => process.env.JEV_API_KEY?.trim() || ''));
+    return send(res, await handleAppearance({ v: 1, ...payload },
+      { ...ctx, loadSignedAvatar: () => loadSignedAvatar(user.photo_url) }, async () => process.env.JEV_API_KEY?.trim() || ''));
   }
   if (pathname === '/api/previews' && method === 'POST') {
     const { url, kind } = await readJson(req);

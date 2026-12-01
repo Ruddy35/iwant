@@ -71,10 +71,10 @@ export async function startServer(root = process.cwd()) {
   }
 }
 
-export function initData(id: number, firstName = 'Тестовый гость', age = 0, start = ''): string {
+export function initData(id: number, firstName = 'Тестовый гость', age = 0, start = '', photoUrl?: string): string {
   const fields = new URLSearchParams({
     auth_date: String(Math.floor(Date.now() / 1000) - age),
-    user: JSON.stringify({ id, first_name: firstName }),
+    user: JSON.stringify({ id, first_name: firstName, photo_url: photoUrl }),
   });
   if (start) fields.set('start_param', start);
   fields.sort();
