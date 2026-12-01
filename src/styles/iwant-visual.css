@@ -1,0 +1,78 @@
+/* Shared colors reach the shell, sheets, forms, and wishlist views. */
+:root {
+  --canvas: #fff9f8;
+  --surface: #fffdfc;
+  --muted-surface: #f8e9e9;
+  --line: #ddc9cb;
+  --ink: #331c28;
+  --muted: #745662;
+  --accent: #f5b3cb;
+  --accent-dark: #79103d;
+  --hero: #f8dce2;
+  --hero-ink: #500d30;
+  --focus: #a11552;
+  --cover-art: url('../features/wishlists/art/rose.webp');
+  --display-font: Georgia, 'Times New Roman', serif;
+  --display-weight: 500;
+  --display-style: italic;
+  --display-tracking: -.055em;
+  --shape: 14px;
+}
+
+:root[data-tone='blue'] {
+  --canvas: #f3f6fa;
+  --surface: #fcfdff;
+  --muted-surface: #e1e9f3;
+  --line: #b8c8db;
+  --ink: #101f33;
+  --muted: #476079;
+  --accent: #a3c5ff;
+  --accent-dark: #0f438c;
+  --hero: #c8daf4;
+  --hero-ink: #0c264c;
+  --focus: #165ab1;
+  --cover-art: url('../features/wishlists/art/blue.webp');
+  --display-font: Manrope, Arial, sans-serif;
+  --display-weight: 800;
+  --display-style: normal;
+  --display-tracking: -.075em;
+  --shape: 3px;
+}
+
+:root[data-theme='dark'] {
+  --canvas: #241922;
+  --surface: #30232d;
+  --muted-surface: #44303d;
+  --line: #654956;
+  --ink: #ffedf2;
+  --muted: #dbb7c4;
+  --focus: #ffabc7;
+  --danger: #ffa99e;
+}
+
+:root[data-tone='blue'][data-theme='dark'] {
+  --canvas: #101b2b;
+  --surface: #17263b;
+  --muted-surface: #213650;
+  --line: #3c536c;
+  --ink: #eef4ff;
+  --muted: #bbcee1;
+  --focus: #94c3ff;
+}
+
+:root .button.primary:hover, :root .reserve-button:hover {
+  color: white;
+  border-color: var(--accent-dark);
+  background: var(--accent-dark);
+}
+
+:root .loading span { background: var(--muted); }
+:root[data-tone='blue'] .button { border-radius: 4px; }
+
+:root .wishlist-layout :is(.section-title h2, .hero h1),
+:root .collection-heading h1 {
+  font-family: var(--display-font);
+  font-weight: var(--display-weight);
+  font-style: var(--display-style);
+  letter-spacing: var(--display-tracking);
+}

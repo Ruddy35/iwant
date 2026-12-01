@@ -21,3 +21,4 @@
 @media (max-width: 350px) {
   .wish-image { aspect-ratio: 1.78; }
 }
+.wish-card .wish-image > svg { opacity: .65; }
