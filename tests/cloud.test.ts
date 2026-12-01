@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+import type { HomeResponse, HistoryResponse, Wishlist } from '../src/shared/types.ts';
+import { db, EndpointError } from './cloud-sdk.ts';
+
+const fixture = new URL('./cloud-sdk.ts', import.meta.url).href;
+registerHooks({ resolve(specifier, context, resolve) {
+  if (specifier === 'sdk' || specifier === 'sdk/db') return { url: fixture, shortCircuit: true };
+  return resolve(specifier, context);
+} });
+
+await import('../cloud/schema.ts');
+const { default: wishlist } = await import('../cloud/endpoints/wishlist.ts');
+function call<T = Wishlist>(id: number, method: string, path: string, body?: unknown): Promise<T> {
+  return wishlist({ v: 1, method, path, body }, { initData: { user: { id, first_name: 'User ' + id } } }) as Promise<T>;
+}
+const status = (code: number) => (err: unknown) => err instanceof EndpointError && err.parameters.status === code;
+
+test('verified Telegram context and exactly-once seed across concurrent homes and deletion', async () => {
+  const request = { v: 1, method: 'GET', path: '/home', user: { id: 3001 } };
+  await assert.rejects(wishlist(request, {}), status(401));
+  await assert.rejects(wishlist(request, { initData: { user: { id: '3001' } } }), status(401));
+  await assert.rejects(wishlist({ ...request, v: 0 }, { initData: { user: { id: 1 } } }), status(400));
+  await db.run(`INSERT INTO wishlist_settings (name,value) VALUES ('seed_telegram_user_id','3001'),('bot_username','wish_bot')`);
+  const [home, duplicate] = await Promise.all([0, 1].map(() => call<HomeResponse>(3001, 'GET', '/home?include=list')));
+  assert.deepEqual(home, duplicate);
+  assert.equal(home.botUsername, 'wish_bot');
+  assert.equal(home.lists.length, 1);
+  assert.equal(home.lists[0].count, 3);
+  assert.equal(home.selected?.editable, true);
+  assert.deepEqual(home.selected?.wishes.map(w => w.title), home.demos.find(d => d.id === 'example')?.wishes.map(w => w.title));
+  const visitor = await call<HomeResponse>(3002, 'GET', '/home?include=list');
+  assert.deepEqual(visitor.lists, []);
+  assert.equal(visitor.selected?.id, 'example');
+  await call(3001, 'DELETE', '/lists/' + home.lists[0].id);
+  assert.deepEqual((await call<HomeResponse>(3001, 'GET', '/home')).lists, []);
+});
+
+test('concurrent wish edits, booking, cancellations, private history and paging', async () => {
+  const owner = 3100;
+  const created = await call(owner, 'POST', '/lists', { title: 'Подарки', owner: 'telegram:3101' });
+  const list = '/lists/' + created.id;
+  await assert.rejects(call(3101, 'PATCH', list, { title: 'no' }), status(403));
+  await assert.rejects(call(3101, 'DELETE', list), status(403));
+  await assert.rejects(call(3101, 'GET', list + '/history'), status(403));
+  await assert.rejects(call(owner, 'POST', list + '/wishes', { title: 'x', url: 'javascript:alert(1)' }), status(400));
+  await Promise.all(['One', 'Two', 'Three'].map(title => call(owner, 'POST', list + '/wishes', { title, url: 'https://example.org/gift' })));
+  const { wishes } = await call(owner, 'GET', list);
+  assert.deepEqual(wishes.map(w => w.title).sort(), ['One', 'Three', 'Two']);
+  const wish = list + '/wishes/' + wishes[0].id;
+  const booking = wish + '/reserve';
+  await assert.rejects(call(owner, 'PUT', booking, {}), status(403));
+  await assert.rejects(call(3101, 'PUT', booking, { date: '2100-02-30' }), status(400));
+  await assert.rejects(call(3101, 'PUT', booking, { date: '2000-01-01' }), status(400));
+  await assert.rejects(call(3101, 'PATCH', wish, { title: 'no' }), status(403));
+  for (const id of [3101, 3102]) {
+    await call(id, 'GET', list);
+    await call(id, 'POST', wish + '/view');
+  }
+  const date = '2111-03-31';
+  const replies = await Promise.allSettled([3101, 3102].map(user => call(user, 'PUT', booking, { date })));
+  const winner = replies[0].status === 'fulfilled' ? 3101 : 3102;
+  const loser = winner === 3101 ? 3102 : 3101;
+  assert.equal(replies.filter(result => result.status === 'fulfilled').length, 1);
+  assert.ok(replies.some(result => result.status === 'rejected' && status(409)(result.reason)));
+  const reserved = (await call(winner, 'GET', list + '?record=0')).wishes[0];
+  assert.ok(reserved.mine && reserved.reserved);
+  assert.equal(reserved.date, date);
+  assert.equal((await call(loser, 'GET', list + '?record=0')).wishes[0].date, '');
+  assert.equal((await call(owner, 'GET', list)).wishes[0].date, date);
+  await call(winner, 'PUT', booking, { date });
+  await call(winner, 'POST', wish + '/outbound');
+  await assert.rejects(call(loser, 'DELETE', booking), status(409));
+  const cancels = await Promise.allSettled([0, 1].map(() => call(winner, 'DELETE', booking)));
+  assert.equal(cancels.filter(result => result.status === 'fulfilled').length, 1);
+  assert.ok(cancels.some(result => result.status === 'rejected' && status(409)(result.reason)));
+  assert.ok(!(await call(loser, 'GET', list + '?record=0')).wishes[0].reserved);
+  await call(owner, 'PATCH', wish, { title: 'Renamed' });
+  for (let i = 0; i < 43; i++) await call(loser, 'GET', list);
+  const timeline = list + '/history';
+  const first = await call<HistoryResponse>(owner, 'GET', timeline);
+  assert.equal(first.events.length, 40);
+  assert.ok(first.nextBefore);
+  const second = await call<HistoryResponse>(owner, 'GET', timeline + '?before=' + first.nextBefore);
+  const events = [...first.events, ...second.events];
+  assert.equal(new Set(events.map(e => e.id)).size, 50);
+  assert.equal(events.filter(e => e.type === 'reserve').length, 1);
+  const cancellations = events.filter(e => e.type === 'cancel');
+  assert.equal(cancellations.length, 1);
+  assert.equal(cancellations[0].date, date);
+  assert.equal(cancellations[0].wishTitle, wishes[0].title);
+  assert.equal(first.actors.length, 2);
+  assert.match(first.actors[0].actorId, /^[a-f0-9]{24}$/);
+  const filtered = await call<HistoryResponse>(owner, 'GET', timeline + '?actor=' + cancellations[0].actorId);
+  assert.ok(filtered.events.every(e => e.actorId === cancellations[0].actorId));
+  assert.equal('userId' in filtered.events[0], false);
+  assert.equal((await call(owner, 'DELETE', wish)).wishes.length, 2);
+  await call(owner, 'DELETE', list);
+  await assert.rejects(call(loser, 'GET', list), status(404));
+  const leftovers = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM wishlist_activity WHERE list_id = :list', { ':list': created.id });
+  assert.equal(leftovers?.n, 0);
+});
