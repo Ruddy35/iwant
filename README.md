@@ -36,6 +36,8 @@ npm run build:cloud
 
 «Витрина» открывается в палитре «Бумага». Любой цвет можно выбрать вручную в меню «Палитра». Выбор сохраняется на устройстве. Для прямого предпросмотра добавь к адресу `?tone=paper`, `?tone=rose` или `?tone=blue`.
 
+В Telegram меню «Палитра» также поддерживает подбор через TypeSafe JEV. Для запроса требуется согласие пользователя и ключ на стороне Telegram Serverless. [Как работает JEV](docs/jev.md) · [Как установить ключ](docs/secrets.md)
+
 Для оформления бота в BotFather подготовлены [превью Mini App 640 × 360](media/telegram/iwant-preview-640x360.png) и [аватар 640 × 640](media/telegram/iwant-bot-avatar.png).
 
 ## Проверки

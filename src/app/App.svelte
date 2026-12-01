@@ -33,6 +33,8 @@
   let Editor = $state<EditorComponent>();
   let editor = $state<ReturnType<EditorComponent>>();
   let Timeline = $state<typeof import('../features/history/Timeline.svelte').default>();
+  let appearance = $state<ReturnType<typeof AppearanceControl>>();
+  let appearanceOpen = $state(false);
   let modalRequest = 0;
   const listHistory = createHistory();
 
@@ -140,7 +142,8 @@
 
   onMount(() => {
     const back = () => {
-      if (modal) editor?.dismiss();
+      if (appearanceOpen) appearance?.dismiss();
+      else if (modal) editor?.dismiss();
       else if (view !== 'list') navigate(activeId);
       else navigate(activeId, 'lists');
     };
@@ -163,7 +166,7 @@
 
   $effect(() => {
     if (!backButton) return;
-    if (modal || view !== 'list' || (list && !list.demo && !list.editable)) backButton.show();
+    if (appearanceOpen || modal || view !== 'list' || (list && !list.demo && !list.editable)) backButton.show();
     else backButton.hide();
   });
 
@@ -228,7 +231,7 @@
           <Icon name="plus" size={18} /><span>Новый список</span>
         </button>
       {/if}
-      <AppearanceControl />
+      <AppearanceControl bind:this={appearance} bind:open={appearanceOpen} />
     </div>
   </div>
 </header>
