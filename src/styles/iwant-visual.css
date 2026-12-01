@@ -11,12 +11,11 @@
   --hero: #f8dce2;
   --hero-ink: #500d30;
   --focus: #a11552;
-  --cover-art: url('../features/wishlists/art/rose.webp');
-  --display-font: Georgia, 'Times New Roman', serif;
-  --display-weight: 500;
-  --display-style: italic;
-  --display-tracking: -.055em;
   --shape: 14px;
+  --shop-accent: #ff509e;
+  --shop-print: #301121;
+  --shop-wash: #ffe1ed;
+  --shop-radius: 20px;
 }
 
 :root[data-tone='blue'] {
@@ -31,12 +30,11 @@
   --hero: #c8daf4;
   --hero-ink: #0c264c;
   --focus: #165ab1;
-  --cover-art: url('../features/wishlists/art/blue.webp');
-  --display-font: Manrope, Arial, sans-serif;
-  --display-weight: 800;
-  --display-style: normal;
-  --display-tracking: -.075em;
   --shape: 3px;
+  --shop-accent: #3262f1;
+  --shop-print: #fff;
+  --shop-wash: #dee9ff;
+  --shop-radius: 8px;
 }
 
 :root[data-theme='dark'] {
@@ -48,6 +46,7 @@
   --muted: #dbb7c4;
   --focus: #ffabc7;
   --danger: #ffa99e;
+  --shop-wash: #452335;
 }
 
 :root[data-tone='blue'][data-theme='dark'] {
@@ -58,6 +57,7 @@
   --ink: #eef4ff;
   --muted: #bbcee1;
   --focus: #94c3ff;
+  --shop-wash: #233551;
 }
 
 :root .button.primary:hover, :root .reserve-button:hover {
@@ -68,11 +68,3 @@
 
 :root .loading span { background: var(--muted); }
 :root[data-tone='blue'] .button { border-radius: 4px; }
-
-:root .wishlist-layout :is(.section-title h2, .hero h1),
-:root .collection-heading h1 {
-  font-family: var(--display-font);
-  font-weight: var(--display-weight);
-  font-style: var(--display-style);
-  letter-spacing: var(--display-tracking);
-}

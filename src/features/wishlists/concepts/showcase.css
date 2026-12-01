@@ -1,22 +1,8 @@
-:root[data-look='gallery'] {
-  --shop-accent: #ff509e;
-  --shop-print: #301121;
-  --shop-wash: #ffe1ed;
-  --shop-radius: 20px;
-}
-:root[data-look='gallery'][data-tone='blue'] {
-  --shop-accent: #3262f1;
-  --shop-print: #fff;
-  --shop-wash: #dee9ff;
-  --shop-radius: 8px;
-}
-:root[data-look='gallery'][data-theme='dark'] { --shop-wash: #452335; }
-:root[data-look='gallery'][data-tone='blue'][data-theme='dark'] { --shop-wash: #233551; }
-
 .showcase { min-width: 0; }
+
 .showcase-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px 28px;
@@ -29,7 +15,13 @@
   font-size: .75rem;
   font-weight: 750;
 }
-.showcase-meta span + span::before { content: '·'; margin-right: 8px; }
+.showcase-meta .showcase-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.showcase-meta span + span { border-inline-start: 1px solid var(--line); padding-inline-start: 9px; }
 .showcase-heading h1 {
   font: 800 clamp(2.6rem, 5.6vw, 4.75rem)/1 Manrope, sans-serif;
   letter-spacing: -.075em;
@@ -50,7 +42,7 @@
   gap: 6px;
 }
 .showcase .list-actions .button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 13px;
   border-radius: var(--shop-radius);
 }
@@ -63,13 +55,13 @@
 .showcase .concept-tools {
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 0;
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
 }
 .showcase .concept-tools:empty { display: none; }
 .showcase .filters { gap: 3px; }
 .showcase .filters button, .showcase .history-button {
-  min-height: 34px;
+  min-height: 40px;
   padding: 6px 12px;
   border-radius: var(--shop-radius);
   font-size: .79rem;
@@ -132,7 +124,7 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.showcase-caption h3 {
+.showcase-caption h2 {
   max-width: 100%;
   color: var(--ink);
   font-size: clamp(1.08rem, 1.75vw, 1.56rem);
@@ -164,12 +156,15 @@
 .showcase-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .showcase .wish-actions { position: relative; width: fit-content; padding-top: 3px; }
 .showcase .wish-actions .button {
-  min-height: 36px;
-  padding: 6px 9px;
+  min-height: 40px;
+  padding: 7px 10px;
   border-radius: 7px;
   font-size: .76rem;
 }
 .showcase .wish-actions .reserve-button { color: var(--shop-print); background: var(--shop-accent); }
+.showcase.guest .wish-actions { flex-direction: row-reverse; justify-content: flex-end; }
+.showcase .wish-actions .reserve-button { white-space: normal; overflow-wrap: anywhere; }
+.showcase.guest .share-list { color: var(--ink); background: var(--surface); }
 .showcase-arrow { display: none; }
 .showcase .wish-card.featured {
   grid-column: span 3;
@@ -186,9 +181,14 @@
 }
 .showcase .featured .showcase-caption > * { grid-column: 1; }
 .showcase .featured .showcase-price { color: #16141c; background: #fff; }
-.showcase .featured h3 { color: var(--shop-print); font-size: clamp(1.65rem, 3.6vw, 2.9rem); }
+.showcase .featured h2 { color: var(--shop-print); font-size: clamp(1.65rem, 3.6vw, 2.9rem); }
 .showcase .featured :is(.showcase-note, .showcase-date) { color: var(--shop-print); }
 .showcase .featured .wish-actions .button { color: var(--shop-print); border: 1px solid currentColor; background: transparent; }
+.showcase .featured .wish-actions .reserve-button {
+  color: var(--shop-accent);
+  background: var(--shop-print);
+  border-color: var(--shop-print);
+}
 .showcase .featured .showcase-arrow {
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -215,7 +215,12 @@
 
 @media (max-width: 650px) {
   .showcase-heading { gap: 13px; }
-  .showcase .list-actions .button { padding-inline: 10px; font-size: .8rem; }
+  .showcase-heading h1 { font-size: clamp(2rem, 9.5vw, 3.75rem); }
+  .showcase .list-actions { width: 100%; }
+  .showcase .list-actions .button { padding-inline: 11px; font-size: .82rem; }
+  .showcase .list-actions .primary { flex: 1 0 auto; }
+  .showcase .concept-tools { padding-block: 8px; }
+  .showcase .filters button, .showcase .history-button { min-height: 42px; }
   .showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .showcase .wish-card, .showcase .side-tile { display: flex; grid-column: span 1; }
   .showcase .wish-card.featured { grid-column: 1 / -1; grid-row: auto; }
@@ -230,7 +235,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .showcase .featured .showcase-price { grid-column: 2; grid-row: 1; }
-  .showcase .featured .showcase-caption h3 { grid-column: 1; grid-row: 1; }
+  .showcase .featured .showcase-caption h2 { grid-column: 1; grid-row: 1; }
   .showcase .featured .showcase-caption > :is(.showcase-note, .showcase-date, .wish-actions) { grid-column: 1 / -1; }
   .showcase .featured .showcase-arrow { display: none; }
   .showcase .wish-card:not(.featured) .wish-image,
@@ -243,29 +248,15 @@
   .showcase-caption { align-content: start; gap: 5px; padding: 11px; }
   .showcase .wish-card:not(.featured) .showcase-note { display: none; }
   .showcase .wish-actions { gap: 3px; }
-  .showcase .wish-actions .button { padding-inline: 6px; }
+  .showcase .wish-actions .button { min-height: 44px; max-width: 100%; padding-inline: 6px; }
   .showcase-status { inset: 7px auto auto 7px; }
   .showcase .filters button { padding-inline: 9px; }
 }
 
-@media (max-width: 530px) {
-  :root[data-look='gallery'] .topbar-inner { padding-block: 11px; }
-  :root[data-look='gallery'] .topbar nav {
-    position: fixed;
-    z-index: 3;
-    bottom: calc(8px + var(--safe-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    gap: 2px;
-    padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    box-shadow: 0 3px 16px #14101820;
-  }
-  :root[data-look='gallery'] .topbar nav button { min-height: 36px; padding: 6px 16px; }
-  :root[data-look='gallery'] .topbar nav button.current { color: var(--canvas); background: var(--ink); }
-  :root[data-look='gallery'] main.shell { padding-bottom: calc(72px + var(--safe-bottom)); }
-  :root[data-look='gallery'] .toast { bottom: calc(66px + var(--safe-bottom)); }
+@media (max-width: 400px) {
+  .showcase .list-actions:has(.edit-list) .share-list span { display: none; }
+  .showcase .list-actions :is(.edit-list, .share-list:has(+ .edit-list)) { min-width: 44px; }
+  .showcase .filters { gap: 0; }
+  .showcase .filters button { padding-inline: 7px; }
+  .showcase .history-button { gap: 4px; padding-inline: 7px; }
 }

@@ -11,7 +11,7 @@
   {:else if list.demo}
     <button class="button primary" onclick={onCopyDemo} disabled={Boolean(action)}><Icon name="copy" size={17} /> Скопировать себе</button>
   {/if}
-  <button class="button outline share-list" onclick={() => onOpen('share')}><Icon name="share" size={17} /> Поделиться</button>
+  <button class="button outline share-list" aria-label="Поделиться" title="Поделиться" onclick={() => onOpen('share')}><Icon name="share" size={17} /><span>Поделиться</span></button>
   {#if list.editable}
     <button class="button outline edit-list" aria-label="Редактировать список" onclick={() => onOpen('list', list)}><Icon name="edit" size={18} /></button>
   {/if}

@@ -214,16 +214,21 @@
 
 <header class="topbar">
   <div class="shell topbar-inner">
-    <button class="brand" type="button" aria-label="IWant" onclick={() => navigate(activeId)}>
-      <img src="/mark.svg" alt="" width="37" height="37" /> <span>IWant</span>
-    </button>
     <nav aria-label="Разделы">
-      <button class:current={view !== 'lists'} aria-current={view !== 'lists' ? 'page' : undefined} onclick={() => navigate(activeId)}>Вишлист</button>
-      <button class:current={view === 'lists'} aria-current={view === 'lists' ? 'page' : undefined} onclick={() => navigate(activeId, 'lists')}>Мои списки</button>
+      <button class:current={view !== 'lists'} aria-current={view !== 'lists' ? 'page' : undefined} onclick={() => navigate(activeId)}>
+        <Icon name="grid" size={18} /> Вишлист
+      </button>
+      <button class:current={view === 'lists'} aria-current={view === 'lists' ? 'page' : undefined} onclick={() => navigate(activeId, 'lists')}>
+        <Icon name="lists" size={18} /> Мои списки
+      </button>
     </nav>
     <div class="topbar-actions">
+      {#if view === 'lists' || list?.editable || list?.demo || !list}
+        <button class="button outline new-list" aria-label="Новый список" title="Новый список" disabled={loading} onclick={() => openModal('list')}>
+          <Icon name="plus" size={18} /><span>Новый список</span>
+        </button>
+      {/if}
       <AppearanceControl />
-      <button class="button outline new-list" disabled={loading} onclick={() => openModal('list')}><Icon name="plus" size={18} /> <span>Новый список</span></button>
     </div>
   </div>
 </header>

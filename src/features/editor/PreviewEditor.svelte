@@ -117,9 +117,11 @@
 <div class="preview-editor">
   <div class="preview-heading">
     <strong>Фото подарка</strong>
-    <button type="button" class="text-button" onclick={() => refresh(targetUrl, false)} disabled={!targetUrl || checking || busy}>
-      {checking ? 'Проверяем…' : 'Обновить превью'}
-    </button>
+    {#if targetUrl}
+      <button type="button" class="text-button refresh-preview" onclick={() => refresh(targetUrl, false)} disabled={checking || busy}>
+        {checking ? 'Проверяем…' : 'Обновить превью'}
+      </button>
+    {/if}
   </div>
   <div class="preview-row">
     <div class="wish-image preview-photo" aria-label="Текущее фото">
@@ -162,15 +164,23 @@
 </div>
 
 <style>
-  .preview-editor, .preview-controls { display: grid; gap: .6rem; }
-  .preview-heading, .preview-row, .preview-suggestion { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-  .preview-heading { justify-content: space-between; }
-  .preview-heading strong { font-size: .875rem; }
-  .preview-photo { width: 6rem; height: 6rem; min-height: 0; flex: 0 0 6rem; border-radius: .65rem; overflow: hidden; }
-  .preview-controls { justify-items: start; }
+  .preview-editor {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border-radius: var(--editor-radius);
+    background: var(--editor-wash);
+  }
+  .preview-heading, .preview-row, .preview-suggestion { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .preview-heading { justify-content: space-between; gap: 3px 8px; }
+  .preview-heading strong { font-size: .93rem; }
+  .refresh-preview { font-size: .77rem; min-height: 32px; }
+  .preview-photo { width: 78px; height: 78px; min-height: 0; flex: none; border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--accent-dark); }
+  .preview-controls { display: flex; flex: 1 1 130px; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+  .preview-controls .text-button { font-size: .8rem; min-height: 34px; }
   .image-url { display: flex; gap: .5rem; align-items: end; flex-wrap: wrap; }
   .image-url label { flex: 1 1 12rem; }
-  label.upload-photo { display: inline-flex; position: relative; cursor: pointer; }
+  label.upload-photo { display: inline-flex; position: relative; cursor: pointer; padding-inline: 10px; background: var(--surface); border-color: var(--line); border-radius: var(--editor-radius); }
   .upload-photo:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
   .upload-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; padding: 0; }
   .suggested-title { text-align: left; overflow-wrap: anywhere; }

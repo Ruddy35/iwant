@@ -27,6 +27,7 @@
   let form = $state<EditorForm>({});
   let formError = $state('');
   let saving = $state(false);
+  let imageBusy = $state(false);
 
   function localDate() {
     const now = new Date();
@@ -34,7 +35,7 @@
   }
 
   export async function open(type: ModalType, item: ModalItem | null = null) {
-    if (saving) return;
+    if (saving || imageBusy) return;
     editing = item;
     form = item ? { title: item.title, note: item.note } : {};
     if (item && 'price' in item) {
@@ -49,12 +50,12 @@
   }
 
   export function dismiss() {
-    if (!saving) dialog?.close();
+    if (!saving && !imageBusy) dialog?.close();
   }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || imageBusy) return;
     const active = list;
     const type = modal;
     const item = editing;
@@ -115,7 +116,7 @@
   }
 </script>
 
-<ActionDialog bind:dialog bind:form {modal} {editing} {formError} {saving} {shareLink} {notice}
+<ActionDialog bind:dialog bind:form bind:imageBusy {modal} {editing} {formError} {saving} {shareLink} {notice}
   today={localDate()} onDismiss={dismiss} onClose={() => modal = ''} onSave={save} onOpen={open}
   onCopyLink={copyLink} onSendLink={sendLink} {onOutbound}
   editable={Boolean(list?.editable)} demo={Boolean(list?.demo)} />

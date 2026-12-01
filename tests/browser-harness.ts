@@ -23,18 +23,29 @@ export function mockTelegram(context: BrowserContext, fixture?: TelegramFixture)
 function createTelegramScript({ platform, id, start = 'list_demo', version = '9.1' }: TelegramFixture) {
   return `
     const calls = window.telegramCalls = [];
+    const events = new EventTarget();
     window.Telegram = { WebApp: {
       initData: ${JSON.stringify(initData(id, 'Тестовый гость', 0, start))},
       initDataUnsafe: { start_param: ${JSON.stringify(start)} },
       version: ${JSON.stringify(version)},
       platform: ${JSON.stringify(platform)},
       colorScheme: 'light',
+      isFullscreen: false,
       isVersionAtLeast: min => parseFloat(${JSON.stringify(version)}) >= parseFloat(min),
       ready: () => calls.push('ready'),
       expand: () => calls.push('expand'),
-      requestFullscreen: () => calls.push('fullscreen'),
+      requestFullscreen() {
+        calls.push('fullscreen');
+        this.isFullscreen = true;
+        const styles = document.documentElement.style;
+        styles.setProperty('--tg-safe-area-inset-top', '24px');
+        styles.setProperty('--tg-content-safe-area-inset-top', '32px');
+        styles.setProperty('--tg-safe-area-inset-bottom', '27px');
+        events.dispatchEvent(new Event('fullscreenChanged'));
+      },
       exitFullscreen: () => calls.push('exitFullscreen'),
-      onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {},
+      onEvent: events.addEventListener.bind(events), offEvent: events.removeEventListener.bind(events),
+      setHeaderColor() {}, setBackgroundColor() {},
       BackButton: { onClick() {}, offClick() {}, show() {}, hide() {} },
     }};
   `;

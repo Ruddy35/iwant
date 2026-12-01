@@ -3,15 +3,14 @@
   import Icon from '../../shared/Icon.svelte';
   import { cloudBuild, serverlessCall } from '../../platform/serverless.ts';
   import { inTelegram } from '../../platform/telegram.ts';
-  import { applyAppearance, layouts, palettes, readAppearance, storeAppearance } from './preferences.ts';
-  import type { Appearance, AppearanceStatus, Look, Tone } from './preferences.ts';
+  import { applyAppearance, palettes, readAppearance, showcaseLook, storeAppearance } from './preferences.ts';
+  import type { Appearance, AppearanceStatus, Tone } from './preferences.ts';
   import './appearance.css';
 
   const initial = readAppearance();
   const connected = cloudBuild && inTelegram;
   const endpoint = 'wishlistAppearance';
   let stored = $state<Appearance>(initial.appearance);
-  let look = $state<Look>(initial.appearance.look);
   let tone = $state<Tone | null>(initial.appearance.tone);
   let autoAvailable = $state(false);
   let askIdentity = $state(false);
@@ -26,7 +25,7 @@
     void serverlessCall<AppearanceStatus>(endpoint, { action: 'get' }, controller.signal).then(result => {
       if (changed || controller.signal.aborted) return;
       autoAvailable = result.autoAvailable;
-      if (result.tone) remember(result);
+      if (result.tone) remember(result.tone);
       else if (!stored.tone && !document.querySelector('dialog[open]')) open(true);
     }).catch(() => {
       if (!controller.signal.aborted && !stored.tone && !document.querySelector('dialog[open]')) open(true);
@@ -36,22 +35,20 @@
 
   function open(firstLaunch = false) {
     if (dialog?.open) return;
-    look = stored.look;
     tone = stored.tone;
     askIdentity = firstLaunch;
     error = '';
     dialog?.showModal();
   }
 
-  function preview(nextLook: Look, nextTone: Tone | null) {
+  function preview(nextTone: Tone) {
     changed = true;
-    look = nextLook;
     tone = nextTone;
-    applyAppearance({ look, tone });
+    applyAppearance({ look: showcaseLook, tone });
   }
 
-  function remember(appearance: Appearance) {
-    stored = { look: appearance.look, tone: appearance.tone };
+  function remember(selectedTone: Tone | null) {
+    stored = { look: showcaseLook, tone: selectedTone };
     storeAppearance(stored);
     applyAppearance(stored);
   }
@@ -74,21 +71,21 @@
     event.preventDefault();
     if (loading || !tone) return;
     changed = true;
-    const selection = { look, tone };
+    const selection = { look: showcaseLook, tone };
     error = '';
     if (!connected) {
-      remember(selection);
+      remember(selection.tone);
       close();
       return;
     }
     loading = true;
     try {
-      remember(await requestAppearance({ action: 'set', ...selection }));
+      remember((await requestAppearance({ action: 'set', ...selection })).tone);
       autoAvailable = false;
       close();
     } catch {
       error = 'Оформление сохранено на этом устройстве.';
-      remember(selection);
+      remember(selection.tone);
     } finally {
       loading = false;
     }
@@ -105,10 +102,7 @@
       });
       autoAvailable = false;
       if (result.tone) {
-        remember({ look, tone: result.tone });
-        if (look !== result.look) {
-          await requestAppearance({ action: 'set', look, tone: result.tone }).catch(() => {});
-        }
+        remember(result.tone);
         close();
       } else {
         askIdentity = true;
@@ -141,21 +135,10 @@
       <div class="palette-options">
         {#each palettes as option}
           <button type="button" class="appearance-option palette-option" data-palette={option.id}
-            aria-pressed={tone === option.id} onclick={() => preview(look, option.id)}>
+            aria-pressed={tone === option.id} onclick={() => preview(option.id)}>
             <span aria-hidden="true"></span>
             <strong>{askIdentity ? option.identity : option.label}</strong>
             {#if askIdentity}<small>{option.label}</small>{/if}
-          </button>
-        {/each}
-      </div>
-    </fieldset>
-    <fieldset disabled={loading}>
-      <legend>Макет</legend>
-      <div class="layout-options">
-        {#each layouts as layout}
-          <button type="button" class="appearance-option layout-option" aria-pressed={look === layout.id}
-            data-preview={layout.id} onclick={() => preview(layout.id, tone)}>
-            <span aria-hidden="true"><i></i><i></i><i></i></span>{layout.label}
           </button>
         {/each}
       </div>

@@ -1,25 +1,21 @@
 import { telegramInitData } from '../../platform/telegram.ts';
 
-export const layouts = [
-  { id: 'editorial', label: 'Лукбук' },
-  { id: 'gallery', label: 'Витрина' },
-  { id: 'compact', label: 'Планер' },
-] as const;
+export const showcaseLook = 'gallery';
 
 export const palettes = [
   { id: 'rose', label: 'Розовый гламур', identity: 'Женщина' },
   { id: 'blue', label: 'Синий брутализм', identity: 'Мужчина' },
 ] as const;
 
-export type Look = typeof layouts[number]['id'];
 export type Tone = typeof palettes[number]['id'];
 
 export interface Appearance {
-  look: Look;
+  look: typeof showcaseLook;
   tone: Tone | null;
 }
 
-export interface AppearanceStatus extends Appearance {
+export interface AppearanceStatus {
+  tone: Tone | null;
   autoAvailable: boolean;
 }
 
@@ -34,10 +30,6 @@ function storageKey() {
   return 'iwant:appearance';
 }
 
-function isLook(value: unknown): value is Look {
-  return layouts.some(layout => layout.id === value);
-}
-
 function isTone(value: unknown): value is Tone {
   return palettes.some(palette => palette.id === value);
 }
@@ -45,8 +37,7 @@ function isTone(value: unknown): value is Tone {
 export function readAppearance() {
   const params = new URLSearchParams(location.search);
   const tone = params.get('tone');
-  const look = params.get('look');
-  const override = isTone(tone) || isLook(look);
+  const override = isTone(tone);
   let saved: Partial<Appearance> = {};
   try {
     const value: unknown = JSON.parse(localStorage.getItem(storageKey()) || '{}');
@@ -54,15 +45,14 @@ export function readAppearance() {
   } catch {}
 
   const appearance: Appearance = {
-    look: isLook(look) ? look : isLook(saved.look) ? saved.look : 'editorial',
+    look: showcaseLook,
     tone: isTone(tone) ? tone : isTone(saved.tone) ? saved.tone : null,
   };
   return { appearance, override };
 }
 
-export function applyAppearance({ look, tone }: Appearance) {
+export function applyAppearance({ tone }: Appearance) {
   const root = document.documentElement;
-  root.dataset.look = look;
   root.dataset.tone = tone || 'rose';
   const color = getComputedStyle(root).getPropertyValue('--canvas').trim();
   if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);

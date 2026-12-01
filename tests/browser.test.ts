@@ -222,6 +222,13 @@ test('production SPA and Telegram integration in Chromium', async t => {
         const calls = await page.evaluate(() => (window as typeof window & { telegramCalls: string[] }).telegramCalls);
         assert.equal(calls.includes('fullscreen'), fixture.fullscreen, fixture.platform);
         assert.equal(calls.includes('expand'), fixture.mobile, fixture.platform);
+        assert.equal(await page.locator('html.tg-fullscreen').count(), Number(fixture.fullscreen));
+        if (fixture.fullscreen) {
+          const title = await page.getByRole('heading', { name: 'Моя обсессия' }).boundingBox();
+          const navigation = await page.getByRole('navigation', { name: 'Разделы' }).boundingBox();
+          assert.ok(title && title.y >= 56);
+          assert.ok(navigation && navigation.y + navigation.height <= fixture.viewport.height - 27);
+        }
         await assertFits(page);
       } finally {
         await context.close();

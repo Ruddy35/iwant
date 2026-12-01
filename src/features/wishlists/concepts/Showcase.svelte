@@ -12,14 +12,20 @@
 
   let { list, visible, firstMediaId, filter, action, onFilter, onOpen, onHistory,
     onExample, onCopyDemo, onOutbound }: ConceptProps = $props();
+
+  const guest = $derived(!list.editable && !list.demo);
+  const freeCount = $derived(list.wishes.filter(wish => !wish.reserved).length);
 </script>
 
-<div class="showcase" aria-labelledby="list-title">
+<div class="showcase" class:guest aria-labelledby="list-title">
   <header class="showcase-heading">
     <div>
       <p class="showcase-meta">
-        <span>{list.demo ? 'Демо-вишлист' : list.editable ? 'Мой вишлист' : 'Вишлист по ссылке'}</span>
+        <span class="showcase-kind"><Icon name={list.demo ? 'gift' : list.editable ? 'lists' : 'link'} size={14} />
+          {list.demo ? 'Демо-вишлист' : list.editable ? 'Мой вишлист' : 'Вишлист по ссылке'}
+        </span>
         <span>{countLabel(list.wishes.length)}</span>
+        {#if guest && list.wishes.length}<span>Свободно · {freeCount}</span>{/if}
       </p>
       <h1 id="list-title">{list.title}</h1>
       {#if list.note || list.author}<p class="showcase-description">{list.note || list.author}</p>{/if}
@@ -44,7 +50,7 @@
             </div>
             <div class="showcase-caption">
               {#if wish.price}<p class="showcase-price">{wish.price}</p>{/if}
-              <h3><button class="wish-title-button" onclick={() => onOpen('details', wish)}>{wish.title}</button></h3>
+              <h2><button class="wish-title-button" onclick={() => onOpen('details', wish)}>{wish.title}</button></h2>
               {#if wish.note}<p class="showcase-note">{wish.note}</p>{/if}
               {#if wish.date}<p class="showcase-date">Дата подарка · <time datetime={wish.date}>{formatDate(wish.date)}</time></p>{/if}
               <WishActions {list} {wish} {action} {onOpen} {onOutbound} />
@@ -54,7 +60,7 @@
         {/each}
       </div>
     {:else}
-      <WishlistEmpty {list} {filter} {onFilter} {onOpen} {onExample} />
+      <WishlistEmpty showAdd={false} {list} {filter} {onFilter} {onOpen} {onExample} />
     {/if}
     {#if list.source}<WishlistSource url={list.source} />{/if}
   </section>
