@@ -24,7 +24,7 @@ export interface MagicRelease {image: string; version: string; commit: string}
 interface Change {resource: string; field: string; from?: unknown; to?: unknown}
 interface Variable {name: string; value?: string}
 interface Container {
-  id: string; name: string; imageName: string; imageNamespace: string; imageDigest: string;
+  id: string; name: string; image?: string; imageName: string; imageNamespace: string; imageDigest: string;
   imageTag: string; imageRegistryId: string; environmentVariables: Variable[]; endpoints: Endpoint[];
 }
 interface Application {id: string; name: string; status: string; containerTemplates: Container[]}
@@ -35,7 +35,7 @@ export interface MagicInspection {
   changes: Change[];
   state: {
     appId: string | null; containerId: string | null; endpointId: string | null;
-    database: DatabaseTarget; release: MagicRelease; revision: string;
+    database: DatabaseTarget; release: MagicRelease; revision: string; registryId: string;
   };
 }
 
@@ -143,16 +143,56 @@ async function findApp(request: AccountRequest, config: MagicConfig) {
   return ids.length ? readApp(request, ids[0]) : null;
 }
 
+// Quick Deploy can return separate image fields, a namespaced imageName, or a GHCR reference.
+function quickImage(container: Container, image: Image) {
+  const repo = `${image.imageNamespace}/${image.imageName}`;
+  const namespace = container.imageNamespace?.toLowerCase();
+  const digests = [];
+  const tags = [];
+  if (container.imageDigest) digests.push(container.imageDigest);
+  if (container.imageTag) tags.push(container.imageTag);
+  function parseReference(value?: string) {
+    if (!value) return undefined;
+    const ref = /^(?:(ghcr\.io)\/)?([a-z0-9._/-]+)(?::([a-z0-9_][a-z0-9_.-]{0,127}))?(?:@(sha256:[a-f0-9]{64}))?$/i.exec(value);
+    if (!ref) return undefined;
+    if (ref[3]) tags.push(ref[3]);
+    if (ref[4]) digests.push(ref[4]);
+    return {path: ref[2].toLowerCase(), ghcr: Boolean(ref[1])};
+  }
+  const name = parseReference(container.imageName);
+  const full = parseReference(container.image);
+  // Bunny can also expose a delivery URL here. Only Docker references carry repository identity.
+  const fullMatches = !full ? !/^ghcr\.io\//i.test(container.image ?? '') :
+    full.path === repo || (!full.ghcr && full.path === image.imageName);
+  const nameMatches = !container.imageName || name?.path === repo || (!name?.ghcr && name?.path === image.imageName);
+  const namespaceMatches = !namespace || namespace === image.imageNamespace;
+  const repositoryMatches = fullMatches && nameMatches && namespaceMatches && Boolean(
+    (full?.ghcr && full.path === repo) || name?.path === repo || (namespace === image.imageNamespace && name?.path === image.imageName));
+  const digestMatches = digests.length > 0 && digests.every(digest =>
+    digest.toLowerCase().replace(/^(?:sha256:)?([a-f0-9]{64})$/, 'sha256:$1') === image.imageDigest);
+  const tagMatches = tags.length === 0 || tags.every(tag => tag === image.imageTag);
+  return {repositoryMatches, digestMatches, tagMatches};
+}
+
 function getContainer(app: Application, config: MagicConfig, image: Image) {
   const [container] = app.containerTemplates;
   if (app.containerTemplates.length !== 1) throw new Error('Selected Magic app must have a single container');
-  const owner = container.environmentVariables.find(v => v.name === 'IWANT_DEPLOYMENT_OWNER');
-  const sameRepo = container.imageNamespace === image.imageNamespace && container.imageName === image.imageName &&
-    container.imageRegistryId === image.imageRegistryId;
+  const owner = container.environmentVariables?.find(v => v.name === 'IWANT_DEPLOYMENT_OWNER');
+  const registryMatches = container.imageRegistryId === (config.registryId ?? 'github');
+  const sameRepo = container.imageNamespace === image.imageNamespace && container.imageName === image.imageName && registryMatches;
   if (container.name !== 'api') {
-    // Quick Deploy can name its container after the app. Require both an explicit owner and the expected repository.
-    if (app.name !== config.appName || container.name !== app.name || owner?.value !== config.appName || !sameRepo) {
-      throw new Error('Cannot adopt Quick Deploy container. Verify the app and container names, deployment owner and image repository.');
+    const explicitId = config.appId === app.id;
+    const namesMatch = app.name?.toLowerCase() === config.appName.toLowerCase() &&
+      container.name?.toLowerCase() === config.appName.toLowerCase();
+    const ownerMatches = owner?.value === config.appName;
+    const ownerHidden = hidden(owner?.value);
+    const {repositoryMatches, digestMatches} = quickImage(container, image);
+    const registryIdentified = typeof container.imageRegistryId === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(container.imageRegistryId);
+    const strict = app.name === config.appName && container.name === app.name && ownerMatches && sameRepo && repositoryMatches;
+    const recover = explicitId && namesMatch && repositoryMatches && registryIdentified &&
+      (ownerMatches || ownerHidden) && ((registryMatches && ownerMatches) || digestMatches);
+    if (!strict && !recover) {
+      throw new Error(`Cannot adopt Quick Deploy container (explicitId=${explicitId}, namesMatch=${namesMatch}, ownerMatches=${ownerMatches}, ownerHidden=${ownerHidden}, repositoryMatches=${repositoryMatches}, registryIdentified=${registryIdentified}, registryMatches=${registryMatches}, digestMatches=${digestMatches}).`);
     }
   } else if (owner ? owner.value !== config.appName : !(config.appId && sameRepo)) {
     throw new Error('Existing Magic application belongs to another deployment. Verify the selected name and ID.');
@@ -174,9 +214,9 @@ function hidden(value: string | undefined) {
 
 interface EnvValue {name: string; current?: string; present: boolean; desired?: string; action: 'keep' | 'write' | 'issue' | 'require'}
 
-function environment(config: MagicConfig, container: Container | undefined, db: DatabaseTarget): EnvValue[] {
+function environment(config: MagicConfig, container: Container | undefined, db: DatabaseTarget, release: MagicRelease): EnvValue[] {
   const existing = new Map((container?.environmentVariables ?? []).map(v => [v.name, v.value]));
-  if (existing.size !== (container?.environmentVariables.length ?? 0)) throw new Error('Duplicate Magic container environment variables');
+  if (existing.size !== (container?.environmentVariables?.length ?? 0)) throw new Error('Duplicate Magic container environment variables');
   if (existing.has('BUNNY_DATABASE_URL')) {
     const url = existing.get('BUNNY_DATABASE_URL');
     if (db.id === null || hidden(url) || new URL(url!).hostname !== new URL(db.url).hostname) {
@@ -190,6 +230,9 @@ function environment(config: MagicConfig, container: Container | undefined, db: 
     ['BUNNY_DATABASE_TOKEN', config.databaseToken], ['TELEGRAM_BOT_TOKEN', config.telegramBotToken],
     ['TELEGRAM_BOT_USERNAME', config.telegramBotUsername], ['JEV_API_KEY', config.jevApiKey],
   ]);
+  // Quick Deploy copies Docker image defaults into explicit container overrides.
+  if (existing.has('IWANT_COMMIT')) desired.set('IWANT_COMMIT', release.commit);
+  if (existing.has('IWANT_VERSION')) desired.set('IWANT_VERSION', release.version);
   const secretNames = ['BUNNY_DATABASE_TOKEN', 'TELEGRAM_BOT_TOKEN', 'JEV_API_KEY'];
   const supplied = secretNames.filter(name => desired.get(name) !== undefined);
   const proof = supplied.length ? createHmac('sha256', config.apiKey)
@@ -231,12 +274,15 @@ async function resolveMagic(config: MagicConfig, release: MagicRelease) {
   const container = app ? getContainer(app, config, image) : undefined;
   const endpoint = container && getEndpoint(container);
   const backendOrigin = endpoint ? endpointOrigin(endpoint) : null;
-  const fields = environment(config, container, db);
+  const quick = container && container.name !== 'api' ? quickImage(container, image) : undefined;
+  if (quick && container && !config.registryId) image.imageRegistryId = container.imageRegistryId;
+  const fields = environment(config, container, db, release);
   const changes: Change[] = [];
   if (db.id === null) changes.push({resource: 'Bunny Database', field: 'create', to: db.create});
   if (!app) changes.push({resource: 'Magic app', field: 'create', to: {name: config.appName, region: config.region, replicas: 1}});
   if (app && needsDeployment(app.status)) changes.push({resource: 'Magic app', field: 'status', from: app.status, to: 'active'});
-  const updateImage = !container || Object.entries(image).some(([key, val]) => container[key as keyof Image] !== val);
+  const updateImage = !container || (quick ? !quick.digestMatches || !quick.tagMatches || container.imageRegistryId !== image.imageRegistryId :
+    Object.entries(image).some(([key, val]) => container[key as keyof Image] !== val));
   if (updateImage) changes.push({resource: 'Magic container', field: 'image', ...container && {from: container.imageDigest}, to: release.image});
   for (const v of fields.filter(v => v.action !== 'keep')) {
     changes.push({resource: 'Magic environment', field: v.name, from: v.present ? 'configured' : 'absent',
@@ -251,7 +297,7 @@ async function resolveMagic(config: MagicConfig, release: MagicRelease) {
     input: fields.map(v => [v.name, v.current, v.desired]).sort(([a], [b]) => a!.localeCompare(b!)),
   })).digest('hex');
   const inspection: MagicInspection = {backendOrigin, changes, state: {
-    appId: app?.id ?? null, containerId: container?.id ?? null, endpointId: endpoint?.id ?? null, database: db, release, revision,
+    appId: app?.id ?? null, containerId: container?.id ?? null, endpointId: endpoint?.id ?? null, database: db, release, revision, registryId: image.imageRegistryId,
   }};
   return {request, image, app, container, endpoint, fields, updateImage, inspection};
 }
@@ -327,7 +373,7 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
     if (live.updateImage || updateEnvironment) {
       // Bunny exposes no conditional PATCH. Re-read immediately before replacing any environment array.
       const latest = getContainer(await readApp(request, appId), config, image);
-      if (latest.id !== container.id || Object.keys(image).some(k => latest[k as keyof Image] !== container[k as keyof Image])
+      if (latest.id !== container.id || latest.image !== container.image || Object.keys(image).some(k => latest[k as keyof Image] !== container[k as keyof Image])
         || (updateEnvironment && !isDeepStrictEqual(latest.environmentVariables, container.environmentVariables))) {
         throw new Error('Container configuration changed during apply. Generate a new plan.');
       }

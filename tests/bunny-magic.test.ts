@@ -11,7 +11,7 @@ const endpoint = {
   publicHost: 'mc-example.bunny.run', pullZoneId: '532', portMappings: [{containerPort: 8080, protocols: ['tcp']}],
 };
 interface Template {
-  id: string; name: string; imageDigest: string; imageTag: string; endpoints: typeof endpoint[];
+  id: string; name: string; image?: string; imageDigest: string; imageTag: string; endpoints: typeof endpoint[];
   imageName: string; imageNamespace: string; imageRegistryId: string;
   environmentVariables: {name: string; value: string}[];
 }
@@ -137,6 +137,89 @@ test('Quick Deploy adopts an owned app-named container, pins its image and reuse
   assert.deepEqual(requests.filter(r => r.path.startsWith('/mc/') && r.method !== 'GET')
     .map(r => [r.method, r.path]), [['PATCH', '/mc/apps/app-1/containers/api-1']]);
   assert.deepEqual((await inspectMagic(config, release)).changes, []);
+});
+
+test('explicit Quick Deploy recovery verifies the digest, restores ownership and preserves the registry', async t => {
+  for (const representation of ['split', 'combined', 'full', 'deliveryUrl', 'bareName']) {
+    await t.test(representation, async () => {
+      const {state, config, container, requests, deploy} = quickDeployFixture();
+      config.appId = state.app!.id;
+      state.app!.name = 'IWant';
+      container.imageRegistryId = 'Github-Public-id';
+      container.imageDigest = 'a'.repeat(64);
+      container.imageNamespace = ['full', 'combined'].includes(representation) ? '' : 'Owner';
+      container.imageName = representation === 'full' ? '' : representation === 'combined' ? 'Owner/IWant:v0.5.0' : 'IWANT';
+      if (representation === 'deliveryUrl') container.image = 'https://images.example.com/provider/path';
+      if (representation === 'bareName') container.image = 'iwant';
+      if (representation === 'full') {
+        container.image = `ghcr.io/Owner/IWant:v0.5.0@${release.image.split('@')[1]}`;
+        container.imageDigest = '';
+      }
+      container.environmentVariables = representation === 'split' ? [] : [{name: 'IWANT_DEPLOYMENT_OWNER', value: '***'}];
+      const plan = await inspectMagic(config, release);
+      assert.equal(plan.state.registryId, 'Github-Public-id');
+      assert.ok(plan.changes.some(change => change.field === 'IWANT_DEPLOYMENT_OWNER'));
+      assert.ok(!plan.changes.some(change => change.field === 'image'));
+      await deploy();
+      assert.ok(requests.every(r => r.method !== 'PATCH' || !Object.hasOwn(r.body as object, 'imageRegistryId')));
+      assert.deepEqual((await inspectMagic(config, release)).changes, []);
+    });
+  }
+});
+
+test('subsequent Quick Deploy rollout updates existing image defaults and keeps operator variables', async () => {
+  const {config, state, container, deploy, requests} = quickDeployFixture();
+  config.appId = state.app!.id;
+  container.imageRegistryId = 'registry-id';
+  container.imageDigest = release.image.split('@')[1];
+  container.environmentVariables.push(
+    {name: 'IWANT_COMMIT', value: release.commit}, {name: 'IWANT_VERSION', value: release.version},
+    {name: 'PORT', value: '8080'}, {name: 'NODE_ENV', value: 'production'}, {name: 'CUSTOM', value: 'custom-value'},
+  );
+  config.registryId = (await inspectMagic(config, release)).state.registryId;
+  await deploy();
+  const next = {image: release.image.replace('a'.repeat(64), 'c'.repeat(64)), version: '0.5.1', commit: 'd'.repeat(40)};
+  const fetch = config.fetch!;
+  config.fetch = (url, init) => new URL(String(url)).pathname === '/healthz'
+    ? Promise.resolve(Response.json({ok: true, version: next.version, commit: next.commit}, {headers: {'Cache-Control': 'no-store'}}))
+    : fetch(url, init);
+  requests.length = 0;
+  const plan = await inspectMagic(config, next);
+  assert.deepEqual(plan.changes.map(c => c.field), ['image', 'IWANT_COMMIT', 'IWANT_VERSION']);
+  await applyMagic(config, next, plan);
+  assert.equal(container.imageRegistryId, 'registry-id');
+  const vars = Object.fromEntries(container.environmentVariables.map(v => [v.name, v.value]));
+  assert.deepEqual([vars.IWANT_COMMIT, vars.IWANT_VERSION, vars.PORT, vars.NODE_ENV, vars.CUSTOM],
+    [next.commit, next.version, '8080', 'production', 'custom-value']);
+  assert.deepEqual((await inspectMagic(config, next)).changes, []);
+});
+
+test('Quick Deploy recovery requires an exact ID and consistent image and ownership evidence', async t => {
+  for (const [reason, change] of [
+    ['name discovery', f => {delete f.config.appId;}],
+    ['other app ID', f => {f.state.app!.id = 'another';}],
+    ['visible owner conflict', f => {f.container.environmentVariables[0].value = 'private-other-owner';}],
+    ['external registry host', f => {f.container.image = 'external.example/owner/iwant';}],
+    ['conflicting image reference', f => {f.container.image = 'ghcr.io/private-other-repository';}],
+    ['conflicting split image name', f => {f.container.image = release.image; f.container.imageName = 'other';}],
+    ['conflicting digest', f => {f.container.image = release.image.replace('a'.repeat(64), 'b'.repeat(64));}],
+    ['mutable image', f => {f.container.imageDigest = ''; f.container.image = 'ghcr.io/owner/iwant:latest';}],
+    ['unconfirmed image namespace', f => {f.container.imageNamespace = ''; f.container.image = 'owner/iwant';}],
+  ] satisfies [string, (f: ReturnType<typeof quickDeployFixture>) => void][]) {
+    await t.test(reason, async () => {
+      const f = quickDeployFixture();
+      f.config.appId = f.state.app!.id;
+      f.container.imageRegistryId = 'registry-id';
+      f.container.imageDigest = release.image.split('@')[1];
+      change(f);
+      await assert.rejects(f.deploy(), error => {
+        assert.match(String(error), /Cannot adopt Quick Deploy container|different application ID/);
+        assert.doesNotMatch(String(error), /private-other-|registry-id|sha256:/);
+        return true;
+      });
+      assert.ok(f.requests.every(r => r.method === 'GET'));
+    });
+  }
 });
 
 test('a failing app is redeployed after its environment patch only when the latest status still requires it', async t => {
