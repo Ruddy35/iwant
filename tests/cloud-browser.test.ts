@@ -5,18 +5,18 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import type { BrowserContext } from 'playwright';
 import { launchChromium } from './browser-harness.ts';
-import { db, EndpointError, jevFixture } from './cloud-sdk.ts';
+import { db, EndpointError } from './cloud-sdk.ts';
 import { startServer } from './harness.ts';
 
 type Outcome = { result: unknown; error?: never } | { result?: never; error: { message: string; status: number } };
 type Invoke = (endpoint: string, data: object) => Promise<Outcome>;
 
-async function bridge(context: BrowserContext, invoke: Invoke) {
+async function bridge(context: BrowserContext, user: number, invoke: Invoke) {
   await context.exposeFunction('invokeWishlistFixture', invoke);
-  await context.addInitScript(() => {
+  await context.addInitScript(userId => {
     const scope = window as typeof window & { invokeWishlistFixture: Invoke; Telegram?: object };
     scope.Telegram = { WebApp: {
-      initData: 'fixture=verified-by-sdk-shim',
+      initData: new URLSearchParams({ user: JSON.stringify({ id: userId }) }).toString(),
       platform: 'web',
       colorScheme: 'light',
       ready() {}, expand() {}, onEvent() {}, offEvent() {},
@@ -29,7 +29,7 @@ async function bridge(context: BrowserContext, invoke: Invoke) {
         },
       },
     } };
-  });
+  }, user);
 }
 
 test('built Telegram SPA calls v1 SDK and user photos survive a different session', async t => {
@@ -67,7 +67,10 @@ test('built Telegram SPA calls v1 SDK and user photos survive a different sessio
   };
 
   const owner = await browser.newContext();
-  await bridge(owner, fixtureCall(501));
+  await bridge(owner, 501, fixtureCall(501));
+  // Older clients cached inferred and manually chosen colors in the same field.
+  await owner.addInitScript(() => localStorage.setItem('iwant:appearance:501', JSON.stringify({ tone: 'rose' })));
+  await db.run("INSERT INTO wishlist_appearance (user_id, tone, attempted_at) VALUES ('telegram:501', 'rose', 1)");
   const page = await owner.newPage();
   page.on('request', request => {
     if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.url());
@@ -75,10 +78,14 @@ test('built Telegram SPA calls v1 SDK and user photos survive a different sessio
   await page.goto(server.origin);
   await page.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
   assert.deepEqual(sdkCalls.find(call => call.endpoint === 'wishlist')?.data, { v: 1, method: 'GET', path: '/home?include=list' });
-  const picker = page.getByRole('dialog', { name: 'Выбери оформление' });
-  await picker.getByRole('button', { name: /Женщина/ }).click();
-  await picker.getByRole('button', { name: 'Готово' }).click();
-  await picker.waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  const palette = page.getByRole('combobox', { name: 'Палитра' });
+  assert.equal(await palette.inputValue(), 'paper');
+  await palette.selectOption({ label: 'Роза' });
+  assert.equal(await page.locator('html').getAttribute('data-tone'), 'rose');
+  await page.reload();
+  await page.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
+  assert.equal(await palette.inputValue(), 'rose');
   await page.getByRole('button', { name: 'Новый список' }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Название').fill('Список Telegram');
@@ -98,25 +105,17 @@ test('built Telegram SPA calls v1 SDK and user photos survive a different sessio
   await page.getByRole('heading', { name: 'Наручные часы' }).waitFor();
   assert.deepEqual(requests, []);
 
-  await db.run("INSERT INTO wishlist_settings (name, value) VALUES ('jev_api_key', 'fixture')");
-  jevFixture.bio = 'Profile evidence in this fixture.';
-  jevFixture.response = { answers: { profile: {
-    type: 'choice', choice: 'unknown', probabilities: { male: .02, female: .03, unknown: .95 }, confidence: .8,
-  } } };
   const guest = await browser.newContext({ viewport: { width: 320, height: 640 } });
-  await bridge(guest, fixtureCall(502));
+  await bridge(guest, 502, fixtureCall(502));
   const friend = await guest.newPage();
   await friend.goto(`${server.origin}/?list=${listId}`);
   await friend.locator('.wish-card img[src^="blob:"]').waitFor();
-  const guestPicker = friend.getByRole('dialog', { name: 'Выбери оформление' });
-  await guestPicker.getByRole('button', { name: 'Подобрать с JEV' }).waitFor();
-  assert.equal(jevFixture.calls.length, 0);
-  await guestPicker.getByRole('button', { name: 'Подобрать с JEV' }).click();
-  await guestPicker.getByText('JEV не смог уверенно подобрать палитру. Выбери вручную.').waitFor();
-  assert.equal(jevFixture.calls.length, 1);
-  await guestPicker.getByRole('button', { name: /Мужчина/ }).click();
-  await guestPicker.getByRole('button', { name: 'Готово' }).click();
-  await guestPicker.waitFor({ state: 'hidden' });
+  assert.equal(await friend.getByRole('dialog').count(), 0);
+  const guestPalette = friend.getByRole('combobox', { name: 'Палитра' });
+  assert.equal(await guestPalette.inputValue(), 'paper');
+  await guestPalette.selectOption({ label: 'Индиго' });
+  assert.equal(await friend.locator('html').getAttribute('data-tone'), 'blue');
+  assert.equal(sdkCalls.some(call => call.endpoint === 'wishlistAppearance'), false);
   await friend.getByRole('button', { name: 'Забронировать', exact: true }).click();
   await friend.getByRole('dialog').getByRole('button', { name: 'Забронировать', exact: true }).click();
   await friend.getByText('Твоя бронь').waitFor();

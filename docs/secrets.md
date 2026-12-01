@@ -1,5 +1,7 @@
 # Ключ JEV в Telegram Serverless
 
+Архив инструкции для прототипа оформления. Для текущего IWant ключ JEV не нужен. Учётные данные для развёртывания описаны в [инструкции релиза](release.md).
+
 Ключ хранится в базе бота, в строке `jev_api_key` таблицы `wishlist_settings`. Серверный модуль читает только эту строку перед запросом к JEV. Mini App должна получать результат операции. Ключ, заголовки авторизации и полные ошибки провайдера должны оставаться на сервере. [Endpoints Telegram](https://core.telegram.org/bots/serverless/#endpoints) · [База бота](https://core.telegram.org/bots/serverless/#the-database)
 
 ## Запись и ротация

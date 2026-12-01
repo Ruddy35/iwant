@@ -60,23 +60,3 @@ export function table<C extends Record<string, Column>>(
   }
   return columns;
 }
-
-export const jevFixture = {
-  calls: [] as { url: string; headers: Record<string, string>; body: Record<string, unknown> }[],
-  bio: '',
-  photo: undefined as Uint8Array | undefined,
-  response: {} as unknown,
-  wait: undefined as Promise<void> | undefined,
-};
-export const api = {
-  async getChat() { return { bio: jevFixture.bio }; },
-  async getUserProfilePhotos() {
-    return { photos: jevFixture.photo ? [[{ file_id: 'fixture-photo', width: 320, height: 320 }]] : [] };
-  },
-  async getFileContent() { return jevFixture.photo; },
-};
-export async function fetch(url: string, init: { headers: Record<string, string>; body: string }) {
-  jevFixture.calls.push({ url, headers: init.headers, body: JSON.parse(init.body) });
-  await jevFixture.wait;
-  return { ok: true, json: async () => jevFixture.response };
-}

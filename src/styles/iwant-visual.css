@@ -1,5 +1,24 @@
 /* Shared colors reach the shell, sheets, forms, and wishlist views. */
 :root {
+  --canvas: #fbf7f0;
+  --surface: #fffdf9;
+  --muted-surface: #f1e9df;
+  --line: #d9cbbf;
+  --ink: #392638;
+  --muted: #705f69;
+  --accent: #ff9c60;
+  --accent-dark: #893b18;
+  --hero: #ffe3cb;
+  --hero-ink: #392638;
+  --focus: #993e1d;
+  --shape: 14px;
+  --shop-accent: #ff9352;
+  --shop-print: #392638;
+  --shop-wash: #fae7d6;
+  --shop-radius: 20px;
+}
+
+:root[data-tone='rose'] {
   --canvas: #fff9f8;
   --surface: #fffdfc;
   --muted-surface: #f8e9e9;
@@ -30,14 +49,24 @@
   --hero: #c8daf4;
   --hero-ink: #0c264c;
   --focus: #165ab1;
-  --shape: 3px;
   --shop-accent: #3262f1;
   --shop-print: #fff;
   --shop-wash: #dee9ff;
-  --shop-radius: 8px;
 }
 
 :root[data-theme='dark'] {
+  --canvas: #241d22;
+  --surface: #30272c;
+  --muted-surface: #40353a;
+  --line: #65535b;
+  --ink: #fff3e8;
+  --muted: #d2bfc8;
+  --focus: #ffab75;
+  --danger: #ffa99e;
+  --shop-wash: #49362e;
+}
+
+:root[data-tone='rose'][data-theme='dark'] {
   --canvas: #241922;
   --surface: #30232d;
   --muted-surface: #44303d;
@@ -67,4 +96,3 @@
 }
 
 :root .loading span { background: var(--muted); }
-:root[data-tone='blue'] .button { border-radius: 4px; }

@@ -13,14 +13,20 @@ export function fields(value: unknown): Fields {
   return value as Fields;
 }
 
-export function verifiedActor(ctx?: InvocationContext): Actor {
-  const user = ctx?.initData?.user;
-  if (!user || typeof user.id !== 'number' || !Number.isSafeInteger(user.id) || user.id <= 0) {
+export function verifiedActorId(ctx?: InvocationContext): string {
+  const id = ctx?.initData?.user?.id;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
     fail(401, 'Открой приложение заново в Telegram.');
   }
-  const name = [user.first_name, user.last_name].filter(part => typeof part === 'string').join(' ').trim();
-  const handle = typeof user.username === 'string' && user.username ? '@' + user.username : '';
-  return { id: 'telegram:' + user.id, label: (name || handle || 'Пользователь Telegram').slice(0, 120) };
+  return 'telegram:' + id;
+}
+
+export function verifiedActor(ctx?: InvocationContext): Actor {
+  const id = verifiedActorId(ctx);
+  const user = ctx?.initData?.user;
+  const name = [user?.first_name, user?.last_name].filter(part => typeof part === 'string').join(' ').trim();
+  const handle = typeof user?.username === 'string' && user.username ? '@' + user.username : '';
+  return { id, label: (name || handle || 'Пользователь Telegram').slice(0, 120) };
 }
 
 export function field(input: unknown, limit: number, required = false): string {

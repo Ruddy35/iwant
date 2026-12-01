@@ -64,7 +64,6 @@ main.shell { padding-top: clamp(24px, 3.4vw, 44px); padding-bottom: clamp(40px, 
     white-space: nowrap;
   }
   .topbar nav button.current { background: var(--muted-surface); color: var(--ink); }
-  .topbar-actions > .appearance-trigger::after { content: attr(aria-label); }
   main.shell { padding-top: calc(20px + var(--safe-top)); padding-bottom: 80px; }
   :root .toast { bottom: calc(68px + var(--safe-bottom)); }
 }
