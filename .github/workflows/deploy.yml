@@ -1,0 +1,62 @@
+name: Deploy Telegram release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Operation
+        type: choice
+        options: [deploy, rollback]
+      tag:
+        description: Published release tag to activate (vMAJOR.MINOR.PATCH)
+        type: string
+        required: true
+      sha:
+        description: Full commit SHA of the target release
+        type: string
+        required: true
+      current:
+        description: Active release tag, or empty for a new bot
+        type: string
+        required: true
+      revision:
+        description: Expected numeric Telegram revision from tgcloud fetch
+        type: string
+        required: true
+      migration:
+        description: Database policy (expand permits reviewed additive changes)
+        type: choice
+        options: [clean, expand]
+permissions:
+  contents: read
+concurrency:
+  group: telegram-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: production
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: 22.23.5
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Verify live state, deploy the stored artifact and check the result
+        env:
+          TG_CLOUD_API_URL: https://cloud.telegram.org
+          GH_TOKEN: ${{ github.token }}
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+          TGCLOUD_APP_ID: ${{ vars.TGCLOUD_APP_ID }}
+          MODE: ${{ inputs.mode }}
+          TARGET_TAG: ${{ inputs.tag }}
+          TARGET_SHA: ${{ inputs.sha }}
+          CURRENT_TAG: ${{ inputs.current }}
+          EXPECTED_REVISION: ${{ inputs.revision }}
+          MIGRATION: ${{ inputs.migration }}
+        run: node scripts/release-deploy.mjs
