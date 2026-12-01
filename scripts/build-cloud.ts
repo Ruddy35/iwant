@@ -44,7 +44,13 @@ for (const path of sources.keys()) {
     throw new Error(`Unsupported Telegram module path: ${path}`);
   }
 }
-if (sources.has('lib/demo.js')) sources.set('lib/demo.js', join(root, 'src/features/wishlists/demo.ts'));
+const sharedSources = {
+  'lib/demo.js': 'src/features/wishlists/demo.ts',
+  'lib/calendar.js': 'src/shared/calendar.ts',
+};
+for (const [module, path] of Object.entries(sharedSources)) {
+  if (sources.has(module)) sources.set(module, join(root, path));
+}
 
 try {
   await stat(target);

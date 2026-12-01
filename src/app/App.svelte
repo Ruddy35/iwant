@@ -1,6 +1,8 @@
 <script lang="ts">
   import './shell.css';
   import { onMount, tick } from 'svelte';
+  import DesignChooser from '../features/appearance/DesignChooser.svelte';
+  import { applyDesign, chooseDesign, initialDesign, resolveDesign, type Design } from '../features/appearance/preferences.ts';
   import Icon from '../shared/Icon.svelte';
   import ListsView from '../features/wishlists/ListsView.svelte';
   import WishlistView from '../features/wishlists/WishlistView.svelte';
@@ -28,6 +30,9 @@
   let request: AbortController | undefined;
   let action = $state('');
   let modal = $state<ModalType | ''>('');
+  let resolvingDesign = $state(!initialDesign);
+  let needsDesign = $state(false);
+  const choosingDesign = $derived(needsDesign && !modal);
   let backButton = $state<TelegramBackButton>();
   let Editor = $state<EditorComponent>();
   let editor = $state<ReturnType<EditorComponent>>();
@@ -137,9 +142,23 @@
     }
   }
 
+  function confirmDesign(design: Design) {
+    chooseDesign(design);
+    needsDesign = false;
+    haptic();
+  }
+
   onMount(() => {
+    let mounted = true;
+    void resolveDesign().then(design => {
+      if (!mounted) return;
+      if (design) applyDesign(design);
+      else needsDesign = true;
+      resolvingDesign = false;
+    });
     const back = () => {
-      if (modal) editor?.dismiss();
+      if (choosingDesign) needsDesign = false;
+      else if (modal) editor?.dismiss();
       else if (view !== 'list') navigate(activeId);
       else navigate(activeId, 'lists');
     };
@@ -150,6 +169,7 @@
     window.addEventListener('popstate', load);
     void load();
     return () => {
+      mounted = false;
       cleanupTheme();
       backButton?.offClick(back);
       backButton?.hide();
@@ -162,7 +182,7 @@
 
   $effect(() => {
     if (!backButton) return;
-    if (modal || view !== 'list' || (list && !list.demo && !list.editable)) backButton.show();
+    if (choosingDesign || modal || view !== 'list' || (list && !list.demo && !list.editable)) backButton.show();
     else backButton.hide();
   });
 
@@ -178,6 +198,7 @@
   }
 
   async function openModal(type: ModalType, item: Wishlist | Wish | null = null) {
+    if (choosingDesign || resolvingDesign) return;
     const current = ++modalRequest;
     try {
       if (!Editor) {
@@ -222,7 +243,7 @@
       </button>
     </nav>
     {#if view === 'lists' || list?.editable || list?.demo || !list}
-      <button class="button outline new-list" aria-label="Новый список" title="Новый список" disabled={loading} onclick={() => openModal('list')}>
+      <button class="button outline new-list" aria-label="Новый список" title="Новый список" disabled={loading || resolvingDesign} onclick={() => openModal('list')}>
         <Icon name="plus" size={18} /><span>Новый список</span>
       </button>
     {/if}
@@ -230,7 +251,7 @@
 </header>
 
 <main class="shell">
-  {#if loading}
+  {#if loading || resolvingDesign}
     <div class="loading" role="status"><span></span> Загружаем вишлист</div>
   {:else if pageError}
     <div class="empty">
@@ -243,7 +264,7 @@
     <ListsView {personal} {demos} onNavigate={navigate} onCreate={() => openModal('list')} />
   {:else if view === 'history' && list?.editable && Timeline}
     <Timeline {...listHistory.state} listTitle={list.title} onActor={listHistory.filter}
-      onLoadMore={listHistory.more} onRetry={listHistory.retry} onBack={() => navigate(activeId)} />
+      onLoadMore={listHistory.more} onRetry={listHistory.retry} onBack={() => navigate(activeId)} onShare={() => openModal('share')} />
   {:else if list}
     <WishlistView {list} {filter} {action} onFilter={(id) => { filter = id; haptic(); }}
       onCopyDemo={copyDemo} onOpen={openModal} onExample={() => navigate('example')}
@@ -254,6 +275,10 @@
 {#if Editor}
   <Editor bind:this={editor} bind:list bind:modal {shareLink} {notice} {notify}
     onShowList={showList} onDeleteList={removeList} onViewWish={wish => record(wish, 'view')} onOutbound={outbound} />
+{/if}
+
+{#if choosingDesign}
+  <DesignChooser onChoose={confirmDesign} onDismiss={() => needsDesign = false} />
 {/if}
 
 {#if notice && modal !== 'share'}<div class="toast" role="status">{notice}</div>{/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError } from '../../platform/api-error.ts';
+  import { localDate } from '../../shared/format.ts';
   import { tick } from 'svelte';
   import { api } from '../../platform/api.ts';
   import { haptic, inTelegram, telegram } from '../../platform/telegram.ts';
@@ -29,10 +30,25 @@
   let saving = $state(false);
   let imageBusy = $state(false);
 
-  function localDate() {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  }
+  let today = $state(localDate());
+
+  $effect(() => {
+    if (modal !== 'reserve') return;
+    let timer: ReturnType<typeof setTimeout>;
+    const updateToday = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      today = localDate(now);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(updateToday, midnight.getTime() - now.getTime());
+    };
+    updateToday();
+    document.addEventListener('visibilitychange', updateToday);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', updateToday);
+    };
+  });
 
   export async function open(type: ModalType, item: ModalItem | null = null) {
     if (saving || imageBusy) return;
@@ -81,7 +97,7 @@
         notify('Желание удалено');
       } else if (type === 'reserve' && active && wish) {
         const path = `/lists/${active.id}/wishes/${wish.id}/reserve`;
-        list = await api<Wishlist>(path, wish.mine ? 'DELETE' : 'PUT', wish.mine ? undefined : { date: form.date || '' });
+        list = await api<Wishlist>(path, wish.mine ? 'DELETE' : 'PUT', wish.mine ? undefined : { date: form.date || '', utcOffsetMinutes: -new Date().getTimezoneOffset() });
         notify(wish.mine ? 'Бронь снята' : 'Подарок забронирован');
       }
       dialog?.close();
@@ -102,9 +118,12 @@
       await navigator.clipboard.writeText(shareLink);
       notify('Ссылка скопирована');
     } catch {
+      input.focus();
       input.select();
-      if (document.execCommand('copy')) notify('Ссылка скопирована');
-      else notify('Скопируй выделенную ссылку');
+      try {
+        if (document.execCommand('copy')) { notify('Ссылка скопирована'); return; }
+      } catch { /* The link stays selected for manual copying. */ }
+      notify('Скопируй выделенную ссылку');
     }
   }
 
@@ -117,6 +136,6 @@
 </script>
 
 <ActionDialog bind:dialog bind:form bind:imageBusy {modal} {editing} {formError} {saving} {shareLink} {notice}
-  today={localDate()} onDismiss={dismiss} onClose={() => modal = ''} onSave={save} onOpen={open}
+  listTitle={list?.title || ''} {today} onDismiss={dismiss} onClose={() => modal = ''} onSave={save} onOpen={open}
   onCopyLink={copyLink} onSendLink={sendLink} {onOutbound}
   editable={Boolean(list?.editable)} demo={Boolean(list?.demo)} />

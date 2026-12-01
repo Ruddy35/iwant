@@ -1,5 +1,6 @@
 import { db } from 'sdk';
 import type { ActivityActor, ActivityEvent, ActivityType, HistoryResponse, Wish } from '../../src/shared/types.ts';
+import { earliestReservationDate } from './calendar.ts';
 import { ownList, presentList, samples, storedList, storedWish } from './store.ts';
 import type { ListRow } from './store.ts';
 import { calendarDate, fail } from './validation.ts';
@@ -71,8 +72,10 @@ export async function reserve(id: string, wishId: string, user: Actor, input: Fi
     const mine = booked && last.userId === user.id;
     if ((cancel && !mine) || (!cancel && booked && !mine)) fail(409, 'Бронь уже изменилась. Список обновлён.');
     if (!cancel && mine && date === last.date) return presentList(list, user);
-    if (date && date < new Date(Date.now() - 12 * 3600_000).toISOString().slice(0, 10)) {
-      fail(400, 'Выбери сегодняшнюю или будущую дату.');
+    if (date) {
+      const minimum = earliestReservationDate(input?.utcOffsetMinutes);
+      if (minimum === null) fail(400, 'Некорректный часовой пояс.');
+      if (date < minimum) fail(400, 'Выбери сегодняшнюю или будущую дату.');
     }
     const saved = await append(list, user, cancel ? 'cancel' : 'reserve', wish, cancel ? last!.date : date, last?.id || 0);
     if (saved) return presentList(list, user);

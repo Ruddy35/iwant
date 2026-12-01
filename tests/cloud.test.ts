@@ -27,7 +27,7 @@ test('verified Telegram context and exactly-once seed across concurrent homes an
   assert.deepEqual(home, duplicate);
   assert.equal(home.botUsername, 'wish_bot');
   assert.equal(home.lists.length, 1);
-  assert.equal(home.lists[0].count, 3);
+  assert.equal(home.lists[0].count, home.demos.find(d => d.id === 'example')?.wishes.length);
   assert.equal(home.selected?.editable, true);
   assert.deepEqual(home.selected?.wishes.map(w => w.title), home.demos.find(d => d.id === 'example')?.wishes.map(w => w.title));
   const visitor = await call<HomeResponse>(3002, 'GET', '/home?include=list');
@@ -35,6 +35,21 @@ test('verified Telegram context and exactly-once seed across concurrent homes an
   assert.equal(visitor.selected?.id, 'example');
   await call(3001, 'DELETE', '/lists/' + home.lists[0].id);
   assert.deepEqual((await call<HomeResponse>(3001, 'GET', '/home')).lists, []);
+});
+
+test('dated bookings use the supplied local day and preserve the v1 fallback', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T21:30:00Z') });
+  const owner = 3010;
+  const guest = 3011;
+  const created = await call(owner, 'POST', '/lists', { title: 'Дата подарка' });
+  const list = '/lists/' + created.id;
+  const withWish = await call(owner, 'POST', list + '/wishes', { title: 'Подарок' });
+  const booking = `${list}/wishes/${withWish.wishes[0].id}/reserve`;
+
+  await assert.rejects(call(guest, 'PUT', booking, { date: '2026-12-01', utcOffsetMinutes: 180 }), status(400));
+  await assert.rejects(call(guest, 'PUT', booking, { date: '2026-12-02', utcOffsetMinutes: 1000 }), status(400));
+  assert.equal((await call(guest, 'PUT', booking, { date: '2026-12-01' })).wishes[0].date, '2026-12-01');
+  assert.equal((await call(guest, 'PUT', booking, { date: '2026-12-02', utcOffsetMinutes: 180 })).wishes[0].date, '2026-12-02');
 });
 
 test('concurrent wish edits, booking, cancellations, private history and paging', async () => {

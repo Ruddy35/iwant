@@ -18,13 +18,13 @@
   min-height: 44px;
   padding: 9px 14px;
   gap: 7px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border: var(--bw) solid transparent;
+  border-radius: var(--r-btn);
   background: var(--muted-surface);
   color: var(--ink);
   text-align: center;
   font-size: .88rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
@@ -32,10 +32,10 @@
 .button svg { flex: none; }
 .button.outline { background: transparent; border-color: var(--line); }
 .button.outline:hover { background: var(--muted-surface); }
-.button.primary { background: var(--accent); color: var(--hero-ink); border-color: var(--accent); }
-.button.primary:hover { background: #d0ef58; }
-.button.danger { background: #b03430; color: white; }
-.button.danger:hover { background: #962520; }
+.button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.button.primary:hover { background: var(--accent-press); border-color: var(--accent-press); }
+.button.danger { background: var(--danger); color: var(--on-accent); }
+.button.danger:hover { background: color-mix(in srgb, var(--danger), var(--text) 15%); }
 .text-button {
   min-height: 37px;
   background: none;
@@ -71,7 +71,7 @@
   min-height: 205px;
   padding: 24px 14px;
   border: 1px dashed var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   text-align: center;
   color: var(--muted);
 }
@@ -79,7 +79,7 @@
 .empty.compact { min-height: 175px; }
 
 .loading { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 240px; color: var(--muted); }
-.loading span { width: 11px; height: 11px; border-radius: 50%; background: #a1c531; }
+.loading span { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); }
 
 .toast {
   position: fixed;
@@ -90,9 +90,9 @@
   width: max-content;
   max-width: calc(100vw - 32px);
   padding: 10px 15px;
-  border-radius: 10px;
-  background: #24271d;
-  color: #fff;
+  border-radius: var(--r-btn);
+  background: var(--ink);
+  color: var(--canvas);
   text-align: center;
   font-size: .88rem;
 }

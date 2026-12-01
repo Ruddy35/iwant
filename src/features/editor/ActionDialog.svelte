@@ -16,6 +16,7 @@
     saving: boolean;
     imageBusy: boolean;
     shareLink: string;
+    listTitle: string;
     notice: string;
     today: string;
     onDismiss: () => void;
@@ -31,7 +32,7 @@
 
   let {
     dialog = $bindable(null), modal, editing, form = $bindable(), formError, saving,
-    imageBusy = $bindable(false), shareLink, notice, today, onDismiss, onClose, onSave, onOpen, onCopyLink,
+    imageBusy = $bindable(false), shareLink, listTitle, notice, today, onDismiss, onClose, onSave, onOpen, onCopyLink,
     onSendLink, onOutbound, editable, demo,
   }: Props = $props();
 
@@ -71,81 +72,98 @@
   });
 </script>
 
-<dialog class="action-dialog" class:editor-screen={isEditor} bind:this={dialog} aria-labelledby="dialog-title" onclose={() => { imageBusy = false; onClose(); }} oncancel={(event) => { if (saving || imageBusy) event.preventDefault(); }}>
-  <div class="dialog-head">
-    <h2 id="dialog-title">{title}</h2>
-    <button class="button outline close-modal" aria-label="Закрыть" onclick={onDismiss} disabled={saving || imageBusy}><Icon name="close" /></button>
-  </div>
+<dialog class="action-dialog" class:editor-screen={isEditor || modal === 'details'} bind:this={dialog} aria-labelledby="dialog-title"
+  onclose={() => { imageBusy = false; onClose(); }} oncancel={(event) => { if (saving || imageBusy) event.preventDefault(); }}>
+  <header class="dialog-head" class:details-head={modal === 'details'}>
+    {#if modal !== 'details'}
+      <div>
+        {#if isEditor}
+          <p class="dialog-eyebrow">{modal === 'list' && !editing ? 'Мои списки' : listTitle}</p>
+        {/if}
+        <h2 id="dialog-title">{title}</h2>
+      </div>
+    {:else}
+      <p class="dialog-eyebrow">{listTitle}</p>
+    {/if}
+    <button type="button" class="button outline close-modal" aria-label="Закрыть" onclick={onDismiss} disabled={saving || imageBusy}><Icon name="close" /></button>
+  </header>
 
   {#if modal === 'share'}
     <div class="dialog-body">
+      <p class="confirm-copy">По ссылке друзья откроют «{listTitle}» в Telegram{editable ? ' и смогут забронировать подарок' : ''}.</p>
       <label>Ссылка для друзей<input readonly value={shareLink} bind:this={shareInput} /></label>
-      <div class="dialog-actions share-actions">
-        <button class="button outline" onclick={() => { if (shareInput) onCopyLink(shareInput); }}><Icon name="copy" size={17} /> Копировать</button>
+      <div class="dialog-actions sheet-actions">
         <button class="button primary" onclick={onSendLink}><Icon name="send" size={17} /> В Telegram</button>
+        <button class="button outline" onclick={() => { if (shareInput) onCopyLink(shareInput); }}><Icon name="copy" size={17} /> Копировать</button>
       </div>
+      {#if notice}<p class="dialog-notice" role="status">{notice}</p>{/if}
     </div>
-    {#if notice}<p class="dialog-notice" role="status">{notice}</p>{/if}
   {:else if modal === 'details' && wish}
     <div class="dialog-body wish-details">
-      {#if wish.image}
-        <div class="wish-image details-photo"><WishPhoto image={wish.image} loading="eager" /></div>
-      {/if}
-      {#if wish.note}<p class="details-note">{wish.note}</p>{/if}
-      {#if wish.price}<p class="price">{wish.price}</p>{/if}
-      {#if wish.date}<p class="booking-date">Дата подарка · <time datetime={wish.date}>{formatDate(wish.date)}</time></p>{/if}
-      {#if wish.reserved}<p class="booking-state"><Icon name="check" size={17} /> {wish.mine ? 'Твоя бронь' : 'В брони'}</p>{/if}
-      {#if wish.url || editable || (!demo && (!wish.reserved || wish.mine))}
-        <div class="dialog-actions detail-actions">
-          {#if wish.url}
-            <a class="button outline" href={wish.url} target="_blank" rel="noopener noreferrer" onclick={(event) => onOutbound(event, wish)}><Icon name="link" size={16} /> Открыть</a>
-          {/if}
-          {#if editable}
-            <button class="button outline" onclick={() => onOpen('wish', wish)}><Icon name="edit" size={17} /> Редактировать</button>
-          {:else if !demo && (!wish.reserved || wish.mine)}
-            <button class="button primary" onclick={() => onOpen('reserve', wish)}>{wish.mine ? 'Снять бронь' : 'Забронировать'}</button>
-          {/if}
+      <article class="details-card">
+        <div class="wish-image details-photo" class:empty-photo={!wish.image}>
+          <WishPhoto image={wish.image} loading="eager" />
+          {#if !wish.image}<span>Нет фото</span>{/if}
         </div>
-      {/if}
+        <div class="details-copy">
+          <p class="booking-state" class:taken={wish.reserved} class:mine={wish.mine}>{wish.mine ? 'Твоя бронь' : wish.reserved ? 'В брони' : 'Свободно'}</p>
+          <h2 id="dialog-title">{title}</h2>
+          <dl class="details-fields">
+            {#if wish.price}<div><dt>Цена</dt><dd class="detail-price">{wish.price}</dd></div>{/if}
+            {#if wish.note}<div><dt>Заметка</dt><dd>{wish.note}</dd></div>{/if}
+            {#if wish.date}<div><dt>Дата подарка</dt><dd><time datetime={wish.date}>{formatDate(wish.date)}</time></dd></div>{/if}
+            {#if wish.url}
+              <div><dt>Магазин</dt><dd><a class="shop-link" href={wish.url} target="_blank" rel="noopener noreferrer" onclick={(event) => onOutbound(event, wish)}>Открыть <Icon name="link" size={15} /></a></dd></div>
+            {/if}
+          </dl>
+        </div>
+      </article>
     </div>
+    {#if editable || demo || !wish.reserved || wish.mine}
+      <footer class="form-footer detail-actions">
+        {#if editable}
+          <button class="button primary" onclick={() => onOpen('wish', wish)}><Icon name="edit" size={17} /> Редактировать</button>
+        {:else}
+          {#if demo}<p class="dialog-notice">Бронь доступна в личных списках.</p>{/if}
+          <button class="button" class:primary={!wish.mine} class:outline={wish.mine} disabled={demo} onclick={() => onOpen('reserve', wish)}>{wish.mine ? 'Снять бронь' : 'Забронировать'}</button>
+        {/if}
+      </footer>
+    {/if}
   {:else if modal}
     <form class="action-form" onsubmit={(event) => { if (imageBusy) event.preventDefault(); else onSave(event); }}>
-      <div class="dialog-body form-fields">
+      <fieldset class="dialog-body form-fields" disabled={saving}>
         {#if isEditor}
           {#if modal === 'wish'}
             <PreviewEditor bind:form originalUrl={wish?.url} bind:busy={imageBusy} />
           {/if}
-          <label>Название<input required maxlength={modal === 'list' ? 72 : 120} placeholder={modal === 'list' ? 'Например, на день рождения' : 'Например, серебряное кольцо'} bind:value={form.title} /></label>
+          <label>Название<input required maxlength={modal === 'list' ? 72 : 120} placeholder={modal === 'list' ? 'Например, День рождения' : 'Что хочется'} bind:value={form.title} /></label>
           {#if modal === 'wish'}
-            <label>Цена<input maxlength="48" placeholder="Например, 2 500 ₽" bind:value={form.price} /></label>
+            <label><span>Цена <span class="field-option" aria-hidden="true">· необязательно</span></span><input aria-label="Цена" maxlength="48" placeholder="Например, 4 500 ₽" bind:value={form.price} /></label>
           {/if}
-          <label>Заметка<textarea rows="2" maxlength={modal === 'list' ? 240 : 600} placeholder="По желанию" bind:value={form.note}></textarea></label>
+          <label><span>Заметка <span class="field-option" aria-hidden="true">· необязательно</span></span><textarea aria-label="Заметка" rows="3" maxlength={modal === 'list' ? 240 : 600} placeholder={modal === 'list' ? 'Подсказка для друзей' : 'Размер, цвет, где купить'} bind:value={form.note}></textarea></label>
+          {#if editing}
+            <button class="text-button destructive delete-item" type="button" onclick={() => onOpen(modal === 'list' ? 'deleteList' : 'deleteWish', editing)} disabled={saving || imageBusy}>Удалить</button>
+          {/if}
         {:else if modal === 'reserve' && wish}
-          <div class="booking-gift">
-            <div class="wish-image booking-photo"><WishPhoto image={wish.image} loading="eager" sizes="60px" /></div>
-            <div><strong>{wish.title}</strong>{#if wish.price}<p>{wish.price}</p>{/if}</div>
-          </div>
+          <p class="confirm-copy">{cancelling ? '«' + wish.title + '» снова станет свободным, и его сможет выбрать другой гость.' : '«' + wish.title + '» станет занятым. Другие гости не увидят, кто его выбрал.'}</p>
           {#if !cancelling}
-            <label>Дата подарка<input type="date" min={today} max="9999-12-31" aria-describedby="optional-date" bind:value={form.date} /></label>
-            <span id="optional-date" class="optional-field">Необязательно</span>
+            <label><span>Дата подарка <span class="field-option" aria-hidden="true">· необязательно</span></span><input aria-label="Дата подарка" type="date" min={today} max="9999-12-31" aria-describedby="optional-date" bind:value={form.date} /></label>
+            <span id="optional-date" class="field-hint">Сегодня или позже. Дату увидите только ты и владелец списка.</span>
           {/if}
         {:else}
-          <p class="confirm-copy">{modal === 'deleteList' ? 'Все желания из этого списка тоже удалятся.' : editing?.title}</p>
+          <p class="confirm-copy">{modal === 'deleteList' ? 'Вместе со списком «' + editing?.title + '» удалятся желания, брони и история.' : '«' + editing?.title + '» исчезнет из списка.'} Вернуть не получится.</p>
         {/if}
-      </div>
+      </fieldset>
       <div class="form-footer">
         {#if formError}<p class="form-error" role="alert">{formError}</p>{/if}
-        <div class="dialog-actions">
+        <div class="dialog-actions" class:sheet-actions={!isEditor}>
           {#if deleting || cancelling}
-            <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
             <button type="submit" class="button danger" disabled={saving}>{cancelling ? 'Снять бронь' : 'Удалить'}</button>
-          {:else if modal === 'reserve'}
             <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
+          {:else if modal === 'reserve'}
             <button type="submit" class="button primary" disabled={saving}>{saving ? 'Бронируем…' : 'Забронировать'}</button>
+            <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
           {:else}
-            {#if editing}
-              <button class="text-button destructive" type="button" onclick={() => onOpen(modal === 'list' ? 'deleteList' : 'deleteWish', editing)} disabled={saving || imageBusy}>Удалить</button>
-            {/if}
             <button class="button primary save" type="submit" disabled={saving || imageBusy}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
           {/if}
         </div>

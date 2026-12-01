@@ -3,9 +3,9 @@
   import type { WishlistViewProps } from './concepts/types.ts';
 
   let props: WishlistViewProps = $props();
-  const visible = $derived(props.filter === 'all' ? props.list.wishes : props.list.wishes.filter(wish =>
-    props.filter === 'reserved' ? wish.reserved : !wish.reserved));
-  const firstMediaId = $derived(visible.find(wish => wish.image)?.id);
+  const visible = $derived(props.list.wishes.map((wish, index) => ({ wish, position: index + 1 })).filter(({ wish }) =>
+    props.filter === 'all' || (props.filter === 'reserved' ? wish.reserved : !wish.reserved)));
+  const firstMediaId = $derived(visible.find(({ wish }) => wish.image)?.wish.id);
 </script>
 
 <Showcase {...props} {visible} {firstMediaId} />

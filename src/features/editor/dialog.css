@@ -1,121 +1,136 @@
-dialog {
+body:has(dialog[open]) { overflow: hidden; }
+
+.action-dialog {
+  --dialog-inset: clamp(18px, 4vw, 28px);
   width: min(100% - 2 * var(--gutter), 530px);
   max-width: none;
   max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 28px);
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: 0 20px 80px #18121c33;
+  border: var(--bw, 1px) solid var(--line);
+  border-radius: var(--r-sheet, 24px);
+  color: var(--text);
+  background: var(--bg);
   overscroll-behavior: contain;
 }
-dialog::backdrop { background: #18121c80; }
-body:has(dialog[open]) { overflow: hidden; }
-
-.action-dialog {
-  --dialog-inset: clamp(18px, 4vw, 26px);
-  --editor-wash: var(--shop-wash, var(--muted-surface));
-  --editor-radius: var(--shop-radius, var(--shape, 14px));
-  border-radius: var(--editor-radius);
-}
+.action-dialog::backdrop { background: var(--scrim, #20131a70); }
 .action-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
 .dialog-head {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px var(--dialog-inset) 14px;
-  flex: none;
+  padding: 22px var(--dialog-inset) 14px;
 }
-.dialog-head h2 {
-  margin: auto 0;
-  font-size: clamp(1.45rem, 4.8vw, 1.9rem);
-  line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: -.055em;
+.dialog-head > div { min-width: 0; }
+.dialog-head h2, .details-copy h2 {
+  margin: 0;
+  font: 500 32px/1.08 var(--display);
+  overflow-wrap: anywhere;
+}
+.dialog-eyebrow {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 .close-modal.button {
   flex: none;
   width: 44px;
-  height: 44px;
   min-height: 44px;
   padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--muted-surface);
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--text);
 }
+.close-modal:hover { background: var(--surface-2, var(--surface)); }
 .dialog-body {
   display: grid;
   align-content: start;
-  gap: 15px;
+  gap: 16px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 4px var(--dialog-inset) 20px;
-  scroll-padding-block: 10px;
+  padding: 4px var(--dialog-inset) 22px;
+  scroll-padding-block: 14px;
 }
 .action-form { display: flex; flex-direction: column; min-height: 0; }
-.form-fields { gap: 16px; }
-.dialog-body label { display: grid; min-width: 0; gap: 7px; font-size: .86rem; font-weight: 750; }
+.form-fields { gap: 20px; min-width: 0; margin: 0; border: 0; }
+.dialog-body label { display: grid; min-width: 0; gap: 7px; font-size: 13px; font-weight: 600; }
+.field-option { font-weight: 400; color: var(--muted); }
 .dialog-body input:not([type='file']), .dialog-body textarea {
-  display: block;
   width: 100%;
   min-width: 0;
-  min-height: 46px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: min(var(--editor-radius), 12px);
-  color: var(--ink);
+  min-height: 48px;
+  padding: 11px 13px;
+  border: var(--bw, 1px) solid var(--line-strong, var(--line));
+  border-radius: var(--r-field, 10px);
+  color: var(--text);
   background: var(--surface);
-  font-size: 1rem;
-  font-weight: 550;
+  font: 400 16px/1.4 var(--body);
 }
-.dialog-body :is(input, textarea)::placeholder { color: var(--muted); opacity: .87; }
 .dialog-body textarea { resize: vertical; }
+.dialog-body :is(input, textarea)::placeholder { color: var(--muted); opacity: .85; }
 .form-footer {
   flex: none;
-  border-top: 1px solid var(--line);
+  border-top: var(--bw, 1px) solid var(--line);
   padding: 12px var(--dialog-inset);
-  background: var(--surface);
+  background: var(--bg);
 }
-.dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: end; }
-.dialog-actions .button { border-radius: var(--editor-radius); }
-.dialog-actions .button.primary {
-  border-color: var(--shop-accent, var(--accent));
-  background: var(--shop-accent, var(--accent));
-  color: var(--shop-print, var(--hero-ink));
-}
-.dialog-actions .save { flex: 1; min-height: 48px; }
-.dialog-actions .destructive { margin-right: auto; padding-inline: 3px 12px; font-size: .84rem; }
-.form-error, .dialog-notice { color: var(--danger); font-size: .86rem; overflow-wrap: anywhere; }
-.form-footer .form-error { margin: 0 0 9px; }
-.dialog-notice { padding: 0 var(--dialog-inset) 16px; color: var(--muted); }
-.confirm-copy { color: var(--muted); overflow-wrap: anywhere; }
-.wish-details { overflow-wrap: anywhere; }
-.details-photo { border-radius: var(--editor-radius); max-height: 19rem; }
-.details-note { white-space: pre-wrap; line-height: 1.5; }
-.wish-details .price, .booking-state {
-  width: fit-content;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: var(--editor-wash);
-}
-.booking-state { display: flex; align-items: center; gap: 5px; font-size: .85rem; }
-.booking-date, .optional-field { color: var(--muted); font-size: .84rem; }
-.optional-field { margin-top: -10px; }
-.booking-gift {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-  background: var(--editor-wash);
-  border-radius: var(--editor-radius);
+.dialog-actions { display: flex; gap: 8px; }
+.dialog-actions .button, .detail-actions .button { width: 100%; min-height: 48px; border-radius: var(--r-btn); }
+.dialog-actions .button.primary, .detail-actions .button.primary { background: var(--accent); color: var(--accent-ink); }
+.sheet-actions { flex-direction: column; }
+.delete-item { width: fit-content; }
+.form-error {
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--r-field, 10px);
+  color: var(--danger);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
-.booking-photo { width: 60px; height: 60px; flex: none; border-radius: 8px; }
-.booking-gift p { margin-top: 4px; font-size: .83rem; }
+.form-footer .form-error { margin: 0 0 9px; }
+.confirm-copy, .dialog-notice, .field-hint { color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.field-hint { margin-top: -14px; font-size: 13px; }
+.dialog-notice { font-size: 13px; }
+.details-head { padding-block: 9px; align-items: center; }
+.details-head .dialog-eyebrow { margin: 0; }
+.wish-details { overflow-wrap: anywhere; }
+.details-card, .details-copy, .details-fields { display: grid; gap: 16px; }
+.details-card .details-photo { aspect-ratio: 4 / 5; max-height: 55dvh; border-radius: var(--r-photo, 16px); }
+.details-photo.empty-photo { align-content: center; gap: 6px; border: 1px dashed var(--line-strong, var(--line)); background: var(--surface); }
+.details-photo > span { font-size: 12px; }
+.details-fields { margin: 0; gap: 12px; }
+.details-fields dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.details-fields dd { margin: 0; white-space: pre-wrap; color: var(--muted); }
+.details-fields .detail-price { font: italic 500 28px/1.1 var(--display); color: var(--text); }
+.shop-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--accent); text-underline-offset: 4px; }
+.detail-actions .dialog-notice { margin: 0 0 8px; text-align: center; }
+.booking-state { display: inline-flex; align-items: center; gap: 7px; width: fit-content; color: var(--muted); font-size: 13px; }
+.booking-state::before { content: ''; width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; }
+.booking-state.taken::before { background: currentColor; }
+.booking-state.mine { color: var(--accent); }
+.booking-state.mine::before { border-radius: 0; transform: rotate(45deg); }
+
+:root[data-design='brut'] .action-dialog { border-top: 4px solid var(--line); }
+:root[data-design='brut'] :is(.dialog-head h2, .details-copy h2) { font-weight: 700; text-transform: uppercase; line-height: 1; }
+:root[data-design='brut'] :is(.dialog-eyebrow, .dialog-body label:not(.button), .booking-state) { font: 500 11px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .03em; }
+:root[data-design='brut'] .details-card { gap: 0; border: var(--bw, 1.5px) solid var(--line); background: var(--surface); }
+:root[data-design='brut'] .details-card .details-photo { border: 0; border-bottom: var(--bw, 1.5px) solid var(--line); }
+:root[data-design='brut'] .empty-photo { background: repeating-linear-gradient(135deg, var(--surface) 0 9px, var(--surface-2, var(--line)) 9px 10px); }
+:root[data-design='brut'] .details-copy { padding: 16px; }
+:root[data-design='brut'] .details-fields { gap: 0; }
+:root[data-design='brut'] .details-fields > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: var(--bw, 1.5px) solid var(--line); }
+:root[data-design='brut'] .details-fields dt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font: 500 11px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; }
+:root[data-design='brut'] .detail-price { font: 500 20px/1.3 var(--mono); }
+:root[data-design='brut'] .booking-state { border: 1px solid currentColor; padding: 3px 6px; }
+:root[data-design='brut'] .booking-state::before { display: none; }
+:root[data-design='brut'] .booking-state.mine { color: var(--accent-ink); background: var(--accent); }
+:root[data-design='brut'] .form-error { border-left-width: 6px; }
 
 @media (max-width: 650px), (max-height: 560px) and (pointer: coarse) {
   .action-dialog {
@@ -133,16 +148,15 @@ body:has(dialog[open]) { overflow: hidden; }
   .action-dialog:not(.editor-screen) {
     top: calc(var(--dialog-top, 0px) + var(--visible-height));
     transform: translateY(-100%);
-    border-radius: var(--editor-radius) var(--editor-radius) 0 0;
+    border-radius: var(--r-sheet, 24px) var(--r-sheet, 24px) 0 0;
   }
   .action-dialog.editor-screen {
     height: var(--visible-height);
     max-height: var(--visible-height);
     padding-top: var(--visible-safe-top);
+    border: 0;
     border-radius: 0;
   }
-  .editor-screen .dialog-head { border-bottom: 1px solid var(--line); }
-  .editor-screen .action-form, .editor-screen .form-fields { flex: 1; }
-  .editor-screen .form-fields { padding-top: 18px; }
-  .detail-actions > *, .share-actions > * { flex: 1 1 auto; }
+  .editor-screen .action-form, .editor-screen .form-fields, .editor-screen .wish-details { flex: 1; }
+  .editor-screen .form-fields { padding-top: 14px; }
 }

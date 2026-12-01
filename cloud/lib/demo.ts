@@ -1,1 +1,1 @@
-export { demo, demos, example } from '../../src/features/wishlists/demo.ts';
+export { demo, demos, example, isDemoPhoto } from '../../src/features/wishlists/demo.ts';

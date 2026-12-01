@@ -34,9 +34,9 @@ npm run build:cloud
 
 ## Оформление
 
-Текущий клиент открывает «Витрину» в базовом оформлении по умолчанию. Две будущие версии интерфейса и сценарий ручного выбора описаны в [брифе для дизайнера](docs/design-brief.md). [Серверная интеграция JEV](docs/jev.md) · [Настройка ключа](docs/secrets.md)
+Клиент поддерживает «Гламур» и «Брутализм». При открытии в Telegram применяется ранее сохранённый результат подбора или ручной выбор. Если подходящего оформления ещё нет, появляется диалог с миниатюрами двух дизайнов. В обычном браузере для предпросмотра доступны `?design=glam` и `?design=brut`. [Серверная интеграция JEV](docs/jev.md) · [Настройка ключа](docs/secrets.md)
 
-Для оформления бота в BotFather подготовлены [превью Mini App 640 × 360](media/telegram/iwant-preview-640x360.png) и [аватар 640 × 640](media/telegram/iwant-bot-avatar.png).
+В `media/telegram/` лежат файлы второго раунда для оформления бота: [логотип SVG](media/telegram/iwant-logo.svg), [превью Mini App 640 × 360](media/telegram/iwant-preview-640x360.png) и [аватар 640 × 640](media/telegram/iwant-bot-avatar.png).
 
 ## Проверки
 
@@ -51,4 +51,4 @@ npm run benchmark -- --output /tmp/wishlist-benchmark.json
 
 Тесты используют временные базы. Для уже установленного Chromium можно указать `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Цифры исходного MVP и сценарий измерений опубликованы в [BENCHMARKS.md](BENCHMARKS.md).
 
-Код распространяется по [MIT](LICENSE). Manrope поставляется по [SIL OFL](public/fonts/manrope-OFL.txt), фотографии демо — по [лицензии Unsplash](https://unsplash.com/license).
+Код распространяется по [MIT](LICENSE). Лицензии SIL OFL для шрифтов лежат в [public/fonts](public/fonts/). Фотографии примера входят в пакет дизайнера и поставляются по [лицензии Unsplash](https://unsplash.com/license).

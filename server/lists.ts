@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { demo, demos, example } from '../src/features/wishlists/demo.ts';
+import { demo, demos, example, isDemoPhoto } from '../src/features/wishlists/demo.ts';
+import { earliestReservationDate } from '../src/shared/calendar.ts';
 import type { ActivityType, ListSummary, Wish, Wishlist } from '../src/shared/types.ts';
 import { recordActivity } from './activity.ts';
 import type { UserIdentity } from './auth.ts';
@@ -9,7 +10,6 @@ import type { JsonObject } from './http.ts';
 import { isPreviewImagePath, savePreviewImage } from './previews.ts';
 
 const demoById = new Map(demos.map(list => [list.id, list]));
-const demoImages = new Set(demos.flatMap(list => list.wishes.map(wish => wish.image).filter(Boolean)));
 const seedTelegramId = process.env.SEED_TELEGRAM_USER_ID || '';
 const seedOwner = /^\d{1,16}$/.test(seedTelegramId) ? `telegram:${seedTelegramId}` : '';
 
@@ -74,7 +74,7 @@ function listValues(input: JsonObject): ListValues {
 }
 
 async function wishImage(input: unknown, previous?: string) {
-  if (typeof input === 'string' && (demoImages.has(input) || isPreviewImagePath(input))) return input;
+  if (typeof input === 'string' && (isDemoPhoto(input) || isPreviewImagePath(input))) return input;
   const url = webUrl(input);
   if (!url || url === previous) return url;
   const local = await savePreviewImage(url);
@@ -197,10 +197,6 @@ function calendarDate(input: unknown) {
   throw new HttpError(400, 'Укажи дату в формате ГГГГ-ММ-ДД.');
 }
 
-function earliestCurrentDate() {
-  return new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
 export function reserveWish(listId: string, wishId: string, user: UserIdentity, input: JsonObject | null) {
   const cancel = input === null;
   const date = cancel ? '' : calendarDate(input.date);
@@ -214,7 +210,11 @@ export function reserveWish(listId: string, wishId: string, user: UserIdentity, 
       throw new HttpError(409, 'Бронь уже изменилась. Список обновлён.');
     }
     if (!cancel && mine && wish.date === date) return;
-    if (date && date < earliestCurrentDate()) throw new HttpError(400, 'Выбери сегодняшнюю или будущую дату.');
+    if (date) {
+      const minimum = earliestReservationDate(input?.utcOffsetMinutes);
+      if (minimum === null) throw new HttpError(400, 'Некорректный часовой пояс.');
+      if (date < minimum) throw new HttpError(400, 'Выбери сегодняшнюю или будущую дату.');
+    }
     updateReservation.run(cancel ? null : user.id, date, wishId, listId);
     recordActivity(listId, user, cancel ? 'cancel' : 'reserve', wish, cancel ? wish.date : date);
   });

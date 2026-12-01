@@ -32,7 +32,7 @@ async function bridge(context: BrowserContext, user: number, invoke: Invoke) {
   }, user);
 }
 
-test('built Telegram SPA uses API v1 for wishlists and private photos without fetching profile appearance', async t => {
+test('built Telegram SPA uses API v1 for wishlists, private photos and remembered designs', async t => {
   const sdk = new URL('./cloud-sdk.ts', import.meta.url).href;
   const hook = registerHooks({ resolve(specifier, ctx, next) {
     if (specifier === 'sdk' || specifier === 'sdk/db') return { url: sdk, shortCircuit: true };
@@ -44,6 +44,8 @@ test('built Telegram SPA uses API v1 for wishlists and private photos without fe
     await import(new URL('../tgcloud/endpoints/wishlist.js', import.meta.url).href);
   const { default: wishlistPreview }: typeof import('../cloud/endpoints/wishlistPreview.ts') =
     await import(new URL('../tgcloud/endpoints/wishlistPreview.js', import.meta.url).href);
+  const { default: wishlistAppearance }: typeof import('../cloud/endpoints/wishlistAppearance.ts') =
+    await import(new URL('../tgcloud/endpoints/wishlistAppearance.js', import.meta.url).href);
   const server = await startServer();
   t.after(server.close);
   const browser = await launchChromium();
@@ -55,8 +57,8 @@ test('built Telegram SPA uses API v1 for wishlists and private photos without fe
     sdkCalls.push({ user, endpoint, data });
     const ctx = { initData: { user: { id: user, first_name: String(user) } } };
     try {
-      assert.ok(['wishlist', 'wishlistPreview'].includes(endpoint));
-      const handler = endpoint === 'wishlist' ? wishlist : wishlistPreview;
+      assert.ok(['wishlist', 'wishlistPreview', 'wishlistAppearance'].includes(endpoint));
+      const handler = endpoint === 'wishlist' ? wishlist : endpoint === 'wishlistPreview' ? wishlistPreview : wishlistAppearance;
       return { result: await handler(data, ctx) };
     } catch (error) {
       if (error instanceof EndpointError) return { error: { message: error.message, status: Number(error.parameters.status) } };
@@ -67,7 +69,7 @@ test('built Telegram SPA uses API v1 for wishlists and private photos without fe
   const owner = await browser.newContext();
   await bridge(owner, 501, fixtureCall(501));
   // Older clients cached inferred and manually chosen colors in the same field.
-  await owner.addInitScript(() => localStorage.setItem('iwant:appearance:501', JSON.stringify({ tone: 'rose' })));
+  await owner.addInitScript(() => localStorage.setItem('iwant:appearance:501', JSON.stringify({ tone: 'blue' })));
   await db.run("INSERT INTO wishlist_appearance (user_id, tone, attempted_at) VALUES ('telegram:501', 'rose', 1)");
   await db.run("INSERT INTO wishlist_settings (name, value) VALUES ('jev_api_key', 'browser-test-key')");
   const page = await owner.newPage();
@@ -76,10 +78,10 @@ test('built Telegram SPA uses API v1 for wishlists and private photos without fe
   });
   await page.goto(server.origin);
   await page.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
+  await page.waitForFunction(() => document.documentElement.dataset.design === 'glam');
   assert.deepEqual(sdkCalls.find(call => call.endpoint === 'wishlist')?.data, { v: 1, method: 'GET', path: '/home?include=list' });
   assert.equal(await page.getByRole('dialog').count(), 0);
   assert.equal(await page.getByRole('button', { name: /палитра|JEV/i }).count(), 0);
-  assert.equal(await page.locator('html').getAttribute('data-tone'), 'paper');
   await page.getByRole('button', { name: 'Новый список' }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Название').fill('Список Telegram');
@@ -104,6 +106,10 @@ test('built Telegram SPA uses API v1 for wishlists and private photos without fe
   const friend = await guest.newPage();
   await friend.goto(`${server.origin}/?list=${listId}`);
   await friend.locator('.wish-card img[src^="blob:"]').waitFor();
+  const chooser = friend.getByRole('dialog', { name: 'Выбери оформление' });
+  await chooser.getByText('Брутализм', { exact: true }).click();
+  await chooser.getByRole('button', { name: 'Открыть в этом оформлении' }).click();
+  await friend.waitForFunction(() => document.documentElement.dataset.design === 'brut');
   assert.equal(await friend.getByRole('dialog').count(), 0);
   await friend.getByRole('button', { name: 'Забронировать', exact: true }).click();
   await friend.getByRole('dialog').getByRole('button', { name: 'Забронировать', exact: true }).click();
@@ -112,7 +118,10 @@ test('built Telegram SPA uses API v1 for wishlists and private photos without fe
 
   await friend.reload();
   await friend.getByText('Твоя бронь').waitFor();
-  assert.equal(await friend.getByRole('button', { name: /палитра|JEV/i }).count(), 0);
-  assert.equal(sdkCalls.some(call => call.endpoint === 'wishlistAppearance'), false);
-  assert.equal(jevFixture.calls.length, 0);
+  await friend.waitForFunction(() => document.documentElement.dataset.design === 'brut');
+  assert.equal(await chooser.count(), 0);
+  assert.equal(await friend.getByRole('button', { name: /палитра|сменить оформление|JEV/i }).count(), 0);
+  assert.ok(sdkCalls.some(call => call.user === 502 && call.endpoint === 'wishlistAppearance'
+    && 'action' in call.data && call.data.action === 'set'));
+  assert.deepEqual([jevFixture.chatReads.length, jevFixture.avatarReads.length, jevFixture.calls.length], [0, 0, 0]);
 });

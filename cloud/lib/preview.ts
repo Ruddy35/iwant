@@ -1,10 +1,10 @@
 import { db } from 'sdk';
 import { decodeBase64, encodeBase64 } from './base64.ts';
+import { isDemoPhoto } from './demo.ts';
 import { fail } from './validation.ts';
 
 const imagePrefix = '/api/previews/images/';
 const imagePath = /^\/api\/previews\/images\/([a-f0-9]{64})$/;
-const demoImage = /^\/demo\/(headphones|watch|backpack)\.webp$/;
 const maxBytes = 192 * 1024;
 
 function matches(bytes: Uint8Array, pattern: number[], offset = 0) {
@@ -23,7 +23,7 @@ function mediaType(bytes: Uint8Array) {
 
 export async function normalizeWishImage(input: unknown, previous?: string) {
   if (input === undefined) return previous ?? '';
-  if (input === '' || typeof input === 'string' && (input === previous || demoImage.test(input))) return input;
+  if (typeof input === 'string' && (input === '' || input === previous || isDemoPhoto(input))) return input;
   const id = typeof input === 'string' ? input.match(imagePath)?.[1] : undefined;
   if (id && await db.get('SELECT 1 FROM preview_images WHERE id = :id', { ':id': id })) return input as string;
   return fail(400, 'Загрузи изображение заново.');

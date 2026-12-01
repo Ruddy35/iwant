@@ -109,8 +109,10 @@ test('production SPA and Telegram integration in Chromium', async t => {
       assert.equal(shareLink.searchParams.get('mode'), 'compact');
       await button(owner, 'Закрыть').click();
 
-      await guest.goto(origin + '/?list=' + listId, { waitUntil: 'domcontentloaded' });
+      await guest.goto(origin + '/?design=brut&list=' + listId, { waitUntil: 'domcontentloaded' });
       await heading(guest, 'Подарки QA');
+      assert.equal(await owner.locator('html').getAttribute('data-design'), 'glam');
+      assert.equal(await guest.locator('html').getAttribute('data-design'), 'brut');
       await assertFits(guest);
       assert.equal(await button(guest, 'История').count(), 0);
       assert.equal(await button(guest, 'Добавить желание').count(), 0);
@@ -138,9 +140,10 @@ test('production SPA and Telegram integration in Chromium', async t => {
       for (const title of ['Просмотр подарка', 'Переход по ссылке', 'Бронирование', 'Открытие списка']) {
         await owner.getByText(title, { exact: true }).first().waitFor();
       }
-      const visitorFilter = owner.getByLabel('Посетитель');
-      assert.ok(await visitorFilter.locator('option').count() >= 2);
-      await visitorFilter.selectOption({ index: 1 });
+      const visitorOptions = owner.getByRole('group', { name: 'Посетитель' }).getByRole('button');
+      assert.ok(await visitorOptions.count() >= 2);
+      await visitorOptions.nth(1).click();
+      assert.equal(await visitorOptions.nth(1).getAttribute('aria-pressed'), 'true');
       await assertFits(owner);
       assert.deepEqual(errors.map(String), []);
       assert.equal(sdkRequests, 0);
@@ -291,7 +294,19 @@ test('production SPA and Telegram integration in Chromium', async t => {
       await name.fill('Моё название');
       await url.fill('https://example.com/no-photo');
       await dialog.getByText('Фото по ссылке не найдено.').waitFor();
-      await dialog.locator('input[type=file]').setInputFiles({ name: 'watch.webp', mimeType: 'image/webp', buffer: photo });
+      let releaseUpload!: () => void;
+      const uploadGate = new Promise<void>(resolve => { releaseUpload = resolve; });
+      await context.route('**/api/previews/upload', async route => {
+        await uploadGate;
+        await route.continue();
+      });
+      try {
+        await dialog.locator('input[type=file]').setInputFiles({ name: 'watch.webp', mimeType: 'image/webp', buffer: photo });
+        await dialog.getByText('Загружаем фото…').waitFor();
+        assert.equal(await button(page, 'Сохранить').isDisabled(), true);
+      } finally {
+        releaseUpload();
+      }
       await image.waitFor();
       const first = await image.getAttribute('src');
       assert.match(first || '', /^\/api\/previews\/images\/[a-f0-9]{64}$/);
@@ -313,6 +328,16 @@ test('production SPA and Telegram integration in Chromium', async t => {
       await dialog.getByText('Не удалось обновить превью.').waitFor();
       assert.equal(await image.getAttribute('src'), alternatePhoto);
       assert.equal(await name.inputValue(), 'Моё название');
+      const saveRoute = '**/api/lists/*/wishes';
+      await context.route(saveRoute, route => route.fulfill({ status: 507, json: { message: 'Не удалось записать желание.' } }));
+      await button(page, 'Сохранить').click();
+      await dialog.getByRole('alert').filter({ hasText: 'Не удалось записать желание.' }).waitFor();
+      assert.equal(await name.inputValue(), 'Моё название');
+      assert.equal(await image.getAttribute('src'), alternatePhoto);
+      await context.unroute(saveRoute);
+      await page.evaluate(() => {
+        Storage.prototype.setItem = () => { throw new DOMException('Storage is full', 'QuotaExceededError'); };
+      });
       await button(page, 'Сохранить').click();
       const card = page.locator('.wish-card').filter({ hasText: 'Моё название' });
       await card.locator('img').waitFor();

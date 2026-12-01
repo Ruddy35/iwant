@@ -18,7 +18,7 @@
   const srcset = $derived(sample ? `/demo/${sample}-480.webp 480w, ${image} 800w` : undefined);
 </script>
 
-<Icon name="gift" size={38} />
+<span class="photo-placeholder" aria-hidden="true"><Icon name="gift" size={26} /><small>{image ? 'Фото недоступно' : 'Без фото'}</small></span>
 {#if image && image !== failed}
   {#key image}
     {#if isPrivatePhoto(image)}

@@ -1,6 +1,6 @@
 # Подбор оформления через Jev
 
-В Telegram Serverless сохранён endpoint `wishlistAppearance` версии 1 для совместимости с предыдущими клиентами. Текущий интерфейс этот endpoint не вызывает. Выбор между двумя полными дизайнами описан в [брифе](design-brief.md). Для вызова JEV нужны [ключ TypeSafe](secrets.md) и согласие владельца Telegram-профиля на передачу данных.
+При запуске в Telegram текущий клиент через `wishlistAppearance` v1 проверяет сохранённый результат или выбор. Значения `rose` и `blue` соответствуют полным дизайнам «Гламур» и «Брутализм». Когда результата нет, открывается диалог выбора. Для нового запроса к JEV нужны [ключ TypeSafe](secrets.md) и согласие владельца Telegram-профиля на передачу данных.
 
 Справка по публичной документации на 1 декабря 2026 года. Для подбора достаточно одного запроса к TypeSafe. Ручной выбор оформления доступен независимо от ответа модели.
 
@@ -8,7 +8,7 @@
 
 Имя и необязательная фамилия берутся из проверенного `initData.user`. Если боту доступны описание профиля и фото, сервер запрашивает их через `getChat` и `getUserProfilePhotos`. Для скачивания выбранного фото используется `api.getFileContent` на стороне Telegram Serverless. [WebAppUser](https://core.telegram.org/bots/webapps#webappuser) · [Загрузка файлов и HTTP в Telegram Serverless](https://core.telegram.org/bots/serverless/#the-sdk)
 
-В протоколе v1 действие `get` проверяет только доступность подбора. Действие `suggest` требует подтверждения согласия из интерфейса предыдущего клиента. Обычный запуск Mini App сам по себе такого согласия не даёт. Профиль и исходный ответ модели не записываются в SQLite. [Условия использования контента Telegram](https://telegram.org/tos/content-licensing) · [Правила для разработчиков ботов](https://telegram.org/tos/bot-developers#4-privacy) · [Правила TypeSafe](https://typesafe.ai/legal/acceptable-use-policy)
+В протоколе v1 действие `get` читает настройки оформления, `set` сохраняет ручной выбор. Действие `suggest` требует подтверждения согласия из интерфейса предыдущего клиента. Запуск текущего клиента вызывает только `get`, а `set` отправляется при ручном выборе. Профиль и исходный ответ модели не записываются в SQLite. [Условия использования контента Telegram](https://telegram.org/tos/content-licensing) · [Правила для разработчиков ботов](https://telegram.org/tos/bot-developers#4-privacy) · [Правила TypeSafe](https://typesafe.ai/legal/acceptable-use-policy)
 
 ## Контракт TypeSafe
 

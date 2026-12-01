@@ -1,98 +1,137 @@
-/* Shared colors reach the shell, sheets, forms, and wishlist views. */
+/* Color, typography and geometry from the two designer directions. */
+
 :root {
-  --canvas: #fbf7f0;
-  --surface: #fffdf9;
-  --muted-surface: #f1e9df;
-  --line: #d9cbbf;
-  --ink: #392638;
-  --muted: #705f69;
-  --accent: #ff9c60;
-  --accent-dark: #893b18;
-  --hero: #ffe3cb;
-  --hero-ink: #392638;
-  --focus: #993e1d;
-  --shape: 14px;
-  --shop-accent: #ff9352;
-  --shop-print: #392638;
-  --shop-wash: #fae7d6;
-  --shop-radius: 20px;
+  --font-display: 'Cormorant Garamond', 'Times New Roman', serif;
+  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-num: 'Cormorant Garamond', serif;
+  --display: var(--font-display);
+  --body: var(--font-ui);
+  --mono: var(--font-num);
+  --canvas: var(--bg);
+  --ink: var(--text);
+  --muted-surface: var(--surface-2);
+  --accent-ink: var(--on-accent);
+  --accent-dark: var(--accent-press);
+  --idle: var(--subtle);
+  --hero: var(--accent-soft);
+  --hero-ink: var(--text);
+  --shape: var(--r-card);
+  --shop-accent: var(--accent);
+  --shop-print: var(--on-accent);
+  --shop-wash: var(--accent-soft);
+  --shop-radius: var(--r-btn);
+
+  --bg: #F7F1EE;
+  --surface: #FBF7F5;
+  --surface-2: #F1E4E2;
+  --text: #2A1F22;
+  --muted: #5D4F52;
+  --subtle: #6E5F62;
+  --line: #E2D5D2;
+  --line-strong: #CDB8B5;
+  --accent: #7A2E3B;
+  --accent-press: #5E2230;
+  --accent-wait: #9A5A64;
+  --on-accent: #FFFFFF;
+  --accent-soft: #F1E4E2;
+  --danger: #A1322E;
+  --danger-soft: #F3E1DE;
+  --ok: #3F6B4F;
+  --photo-bg: #EADBD7;
+  --disabled-bg: #E6DAD7;
+  --disabled-text: #8C7B7E;
+  --focus: #7A2E3B;
+  --scrim: rgba(42, 31, 34, .42);
+
+  --r-photo: 16px;
+  --r-card: 0;
+  --r-btn: 12px;
+  --r-field: 10px;
+  --r-sheet: 24px;
+  --r-chip: 10px;
+  --bw: 1px;
 }
 
-:root[data-tone='rose'] {
-  --canvas: #fff9f8;
-  --surface: #fffdfc;
-  --muted-surface: #f8e9e9;
-  --line: #ddc9cb;
-  --ink: #331c28;
-  --muted: #745662;
-  --accent: #f5b3cb;
-  --accent-dark: #79103d;
-  --hero: #f8dce2;
-  --hero-ink: #500d30;
-  --focus: #a11552;
-  --shape: 14px;
-  --shop-accent: #ff509e;
-  --shop-print: #301121;
-  --shop-wash: #ffe1ed;
-  --shop-radius: 20px;
+:root[data-theme="dark"] {
+  --bg: #1C1517;
+  --surface: #261D20;
+  --surface-2: #33272B;
+  --text: #F4EAE9;
+  --muted: #CDBBBD;
+  --subtle: #B3A0A3;
+  --line: #3E3034;
+  --line-strong: #5A474C;
+  --accent: #E7AEB7;
+  --accent-press: #F3C9CF;
+  --accent-wait: #B98A8F;
+  --on-accent: #2A1F22;
+  --accent-soft: #3A2A2F;
+  --danger: #F1A29B;
+  --danger-soft: #3D2523;
+  --ok: #9CCBAB;
+  --photo-bg: #33272B;
+  --disabled-bg: #33292C;
+  --disabled-text: #8E7D80;
+  --focus: #E7AEB7;
+  --scrim: rgba(0, 0, 0, .6);
 }
 
-:root[data-tone='blue'] {
-  --canvas: #f3f6fa;
-  --surface: #fcfdff;
-  --muted-surface: #e1e9f3;
-  --line: #b8c8db;
-  --ink: #101f33;
-  --muted: #476079;
-  --accent: #a3c5ff;
-  --accent-dark: #0f438c;
-  --hero: #c8daf4;
-  --hero-ink: #0c264c;
-  --focus: #165ab1;
-  --shop-accent: #3262f1;
-  --shop-print: #fff;
-  --shop-wash: #dee9ff;
+:root[data-design="brut"] {
+  --font-display: 'Fira Sans Condensed', 'Arial Narrow', sans-serif;
+  --font-ui: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --bg: #EEF0F2;
+  --surface: #FFFFFF;
+  --surface-2: #D9DDE2;
+  --text: #12161C;
+  --muted: #3A4350;
+  --subtle: #4A5563;
+  --line: #12161C;
+  --line-strong: #12161C;
+  --accent: #1E2F5C;
+  --accent-press: #12161C;
+  --accent-wait: #4A5563;
+  --on-accent: #FFFFFF;
+  --accent-soft: #D9DDE2;
+  --danger: #9B1C1C;
+  --danger-soft: #F6E3E3;
+  --ok: #1F5C3A;
+  --photo-bg: #D9DDE2;
+  --disabled-bg: #D9DDE2;
+  --disabled-text: #5B6470;
+  --focus: #1E2F5C;
+  --scrim: rgba(18, 22, 28, .55);
+
+  --r-photo: 0;
+  --r-card: 0;
+  --r-btn: 2px;
+  --r-field: 0;
+  --r-sheet: 0;
+  --r-chip: 0;
+  --bw: 1.5px;
 }
 
-:root[data-theme='dark'] {
-  --canvas: #241d22;
-  --surface: #30272c;
-  --muted-surface: #40353a;
-  --line: #65535b;
-  --ink: #fff3e8;
-  --muted: #d2bfc8;
-  --focus: #ffab75;
-  --danger: #ffa99e;
-  --shop-wash: #49362e;
+:root[data-design="brut"][data-theme="dark"] {
+  --bg: #0F1318;
+  --surface: #171C23;
+  --surface-2: #232A33;
+  --text: #E8ECF1;
+  --muted: #B4BEC9;
+  --subtle: #A3AEBB;
+  --line: #C9D1DB;
+  --line-strong: #E8ECF1;
+  --accent: #9DB4F0;
+  --accent-press: #C3D1F7;
+  --accent-wait: #6B7685;
+  --on-accent: #0F1318;
+  --accent-soft: #232A33;
+  --danger: #F2A3A3;
+  --danger-soft: #3A1F22;
+  --ok: #8FD1A8;
+  --photo-bg: #232A33;
+  --disabled-bg: #232A33;
+  --disabled-text: #7D8896;
+  --focus: #9DB4F0;
+  --scrim: rgba(0, 0, 0, .65);
 }
-
-:root[data-tone='rose'][data-theme='dark'] {
-  --canvas: #241922;
-  --surface: #30232d;
-  --muted-surface: #44303d;
-  --line: #654956;
-  --ink: #ffedf2;
-  --muted: #dbb7c4;
-  --focus: #ffabc7;
-  --danger: #ffa99e;
-  --shop-wash: #452335;
-}
-
-:root[data-tone='blue'][data-theme='dark'] {
-  --canvas: #101b2b;
-  --surface: #17263b;
-  --muted-surface: #213650;
-  --line: #3c536c;
-  --ink: #eef4ff;
-  --muted: #bbcee1;
-  --focus: #94c3ff;
-  --shop-wash: #233551;
-}
-
-:root .button.primary:hover, :root .reserve-button:hover {
-  color: white;
-  border-color: var(--accent-dark);
-  background: var(--accent-dark);
-}
-
-:root .loading span { background: var(--muted); }

@@ -85,29 +85,31 @@ export function getTelegramSdk() {
 export function initTelegram(onReady: (backButton: TelegramBackButton | undefined) => void) {
   let disposed = false;
   let cleanup: (() => void) | undefined;
+  const root = document.documentElement;
+  const themeColor = root.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+  const updateTheme = () => {
+    const app = inTelegram ? telegram : undefined;
+    root.dataset.theme = app?.colorScheme ?? (systemTheme.matches ? 'dark' : 'light');
+    const color = getComputedStyle(root).getPropertyValue('--canvas').trim();
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+    if (themeColor) themeColor.content = color;
+    if (app?.isVersionAtLeast?.('6.9')) {
+      app.setHeaderColor?.(color);
+      app.setBackgroundColor?.(color);
+    }
+  };
+  updateTheme();
+  systemTheme.addEventListener('change', updateTheme);
+  window.addEventListener('iwant:appearancechange', updateTheme);
 
   if (inTelegram) void sdk.then(app => {
     if (disposed || !app) return;
-    const root = document.documentElement;
-    const themeColor = root.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    const updateTheme = () => {
-      const theme = app.colorScheme || 'light';
-      root.dataset.theme = theme;
-      const fallback = theme === 'dark' ? '#171811' : '#f7f7f2';
-      const custom = getComputedStyle(root).getPropertyValue('--canvas').trim();
-      const color = /^#[0-9a-f]{6}$/i.test(custom) ? custom : fallback;
-      if (themeColor) themeColor.content = color;
-      if (app.isVersionAtLeast?.('6.9')) {
-        app.setHeaderColor?.(color);
-        app.setBackgroundColor?.(color);
-      }
-    };
     const updateFullscreen = () => root.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen));
 
     updateTheme();
     app.ready();
     app.onEvent('themeChanged', updateTheme);
-    window.addEventListener('iwant:appearancechange', updateTheme);
     app.onEvent('fullscreenChanged', updateFullscreen);
     updateFullscreen();
 
@@ -121,13 +123,14 @@ export function initTelegram(onReady: (backButton: TelegramBackButton | undefine
     onReady(app.BackButton);
     cleanup = () => {
       app.offEvent('themeChanged', updateTheme);
-      window.removeEventListener('iwant:appearancechange', updateTheme);
       app.offEvent('fullscreenChanged', updateFullscreen);
     };
   });
 
   return () => {
     disposed = true;
+    systemTheme.removeEventListener('change', updateTheme);
+    window.removeEventListener('iwant:appearancechange', updateTheme);
     cleanup?.();
   };
 }

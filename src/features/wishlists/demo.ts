@@ -14,15 +14,28 @@ export const demo: Wishlist = {
 export const example: Wishlist = {
   id: 'example',
   title: 'На день рождения',
-  note: '',
+  note: 'Если сомневаешься — выбирай из свободных. Цвет кружки не важен.',
   source: '',
   demo: true,
   editable: false,
   wishes: [
-    { id: 'headphones', title: 'Наушники', note: 'Полноразмерные, с мягкими амбушюрами.', price: '8 900 ₽', image: '/demo/headphones.webp', url: '' },
-    { id: 'watch', title: 'Наручные часы', note: 'Круглый корпус и светлый ремешок.', price: '6 500 ₽', image: '/demo/watch.webp', url: '' },
-    { id: 'backpack', title: 'Городской рюкзак', note: 'С отделением для ноутбука.', price: '4 200 ₽', image: '/demo/backpack.webp', url: '' },
+    { id: 'bag', title: 'Кожаная сумка через плечо, коньячный цвет', note: 'Небольшая, чтобы помещались телефон и ключи.', price: '14 900 ₽', image: '/demo/bag.jpg', url: '' },
+    { id: 'mug', title: 'Керамическая кружка ручной работы', note: '', price: '2 400 ₽', image: '/demo/mug.jpg', url: '' },
+    { id: 'camera', title: 'Камера моментальной печати', note: 'И пара кассет к ней, если получится.', price: '13 500 ₽', image: '/demo/camera.jpg', url: '' },
+    { id: 'book', title: '«Мастер и Маргарита», иллюстрированное издание', note: '', price: '', image: '', url: '' },
+    { id: 'lamp', title: 'Лампа для чтения с поворотным плафоном', note: 'Серая или графитовая.', price: '7 800 ₽', image: '/demo/lamp.jpg', url: '' },
+    { id: 'tote', title: 'Холщовая сумка-шопер', note: '', price: '1 900 ₽', image: '/demo/tote.jpg', url: '' },
+    { id: 'oil', title: 'Масло для лица в стеклянном флаконе', note: '', price: '3 200 ₽', image: '/demo/oil.jpg', url: '' },
   ],
 };
 
 export const demos = [demo, example];
+
+const demoPhotos = new Set([
+  ...example.wishes.map(wish => wish.image).filter(Boolean),
+  '/demo/headphones.webp', '/demo/watch.webp', '/demo/backpack.webp',
+]);
+
+export function isDemoPhoto(image: string) {
+  return demoPhotos.has(image);
+}

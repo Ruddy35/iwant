@@ -13,6 +13,6 @@ export interface WishlistViewProps {
 }
 
 export interface ConceptProps extends WishlistViewProps {
-  visible: Wish[];
+  visible: { wish: Wish; position: number }[];
   firstMediaId?: string;
 }
