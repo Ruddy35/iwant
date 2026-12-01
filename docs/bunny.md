@@ -32,9 +32,15 @@ Magic Containers и Bunny Database должны быть доступны в а�
 1. Открой **Actions → Deploy IWant to Bunny**. Запусти `plan` с тегом релиза и полным Git SHA. План показывает изменения ресурсов, файлы и пути очистки кэша. Скопируй из результата `planDigest`.
 2. Проверь план. Запусти `apply` с тем же тегом, SHA и digest. До записи workflow заново сравнивает состояние. При расхождениях нужен свежий план. После частичной выкладки план покажет оставшиеся изменения.
 3. Workflow дожидается здоровья контейнера, загружает файлы и проверяет публичный адрес. Открытые вкладки продолжают получать прошлые хешированные чанки. `index.html` и `release.json` перепроверяются, а ответы `/api/*` обходят CDN-кэш и получают `no-store`. [Порядок Edge Rules](https://bunny.net/docs/cdn/edge-rules/ordering) · [Очистка кэша Bunny](https://bunny.net/docs/cdn/purge-cache)
-4. При первом запуске укажи HTTPS-адрес CDN в BotFather → Main Mini App. Проверь личный список и гостевую ссылку с другого аккаунта. [Main Mini Apps](https://core.telegram.org/bots/webapps#main-mini-apps)
+4. После проверки CDN workflow выставляет в Telegram кнопку **IWant** с этим HTTPS-адресом. Он также обновляет имя, полное и короткое описание бота на русском и английском и аватарку по плану. Английский служит языком по умолчанию. [Методы Bot API](https://core.telegram.org/bots/api#setmyname) · [Кнопка меню](https://core.telegram.org/bots/api#setchatmenubutton)
 
 Для отката спланируй и примени предыдущий **Bunny**-релиз. GitHub связывает архив статики, commit и digest образа. База движется вперёд с совместимыми добавочными миграциями.
+
+## Mini App в BotFather
+
+План включает блок `telegramBotFather` с адресом CDN, целевой ссылкой `/app`, текстами на обоих языках и файлом превью. Для Main Mini App включи запуск из профиля и укажи CDN в настройках бота. Для ссылки `t.me/<bot>/app` зарегистрируй отдельный короткий адрес `app` через `/newapp` в BotFather, с названием `IWant` и тем же URL. Через `/myapps` можно отредактировать уже созданную карточку. Bot API показывает, включена ли Main Mini App. URL Main Mini App и текущее состояние `/app` в этом API недоступны. [Main Mini App](https://core.telegram.org/bots/webapps#launching-the-main-mini-app) · [Именованные ссылки](https://core.telegram.org/api/links#direct-mini-app-links)
+
+Для русской и английской галерей Main Mini App используй один файл [превью 640 × 360 без текста](../media/telegram/iwant-preview-640x360.png). Галерею редактирует аккаунт владельца. Для именованной карточки Telegram документирует по одному названию, описанию и изображению. [Галерея Main Mini App](https://core.telegram.org/api/bots/webapps#main-mini-app-previews) · [Карточка именованного приложения](https://core.telegram.org/constructor/botApp)
 
 ## Импорт списка на аккаунт Telegram
 

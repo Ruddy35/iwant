@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { appendFile, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -7,6 +8,8 @@ import type { CdnConfig } from './cdn.ts';
 import { applyMagic, inspectMagic } from './magic.ts';
 import type { MagicConfig, MagicRelease } from './magic.ts';
 import { assertPlan, sealPlan } from './plan.ts';
+import { applyTelegram, inspectTelegram, telegramClient, telegramProfileCopy } from './telegram.ts';
+import { applyTelegramAvatar, inspectTelegramAvatar } from './telegram-avatar.ts';
 
 const optional = (name: string) => process.env[name] || undefined;
 
@@ -56,14 +59,16 @@ async function main() {
       !/^ghcr\.io\/[a-z0-9_.-]+\/[a-z0-9_.-]+@sha256:[a-f0-9]{64}$/.test(release.image)) throw new Error('Invalid Bunny release manifest.');
   const dist = { distDir: join(folder, 'dist') };
   const apiKey = required('BUNNY_API_KEY');
+  const botToken = required('TELEGRAM_BOT_TOKEN');
+  const botUsername = required('TELEGRAM_BOT_USERNAME');
   const magic: MagicConfig = {
     apiKey, appName: optional('BUNNY_APP_NAME') ?? 'iwant', region: required('BUNNY_REGION'),
     databaseName: optional('BUNNY_DATABASE_NAME') ?? 'iwant', appId: optional('BUNNY_APP_ID'),
     registryId: optional('BUNNY_REGISTRY_ID'),
     databaseId: optional('BUNNY_DATABASE_ID'), databaseRegion: optional('BUNNY_DATABASE_REGION'),
     databaseStorageRegion: optional('BUNNY_DATABASE_STORAGE_REGION'),
-    databaseToken: optional('BUNNY_DATABASE_TOKEN'), telegramBotToken: optional('TELEGRAM_BOT_TOKEN'),
-    telegramBotUsername: optional('TELEGRAM_BOT_USERNAME'), jevApiKey: optional('JEV_API_KEY'),
+    databaseToken: optional('BUNNY_DATABASE_TOKEN'), telegramBotToken: botToken,
+    telegramBotUsername: botUsername, jevApiKey: optional('JEV_API_KEY'),
   };
   const cdn: CdnConfig = {
     apiKey, pullZoneId: zone('BUNNY_PULL_ZONE_ID'), storageZoneId: zone('BUNNY_STORAGE_ZONE_ID'),
@@ -71,18 +76,39 @@ async function main() {
   };
   const backend = await inspectMagic(magic, release);
   const edge = await inspectCdn(cdn, dist, backend.backendOrigin);
+  const telegram = telegramClient(botToken);
+  const avatarPath = new URL('../../media/telegram/iwant-bot-avatar.jpg', import.meta.url);
+  const previewPath = new URL('../../media/telegram/iwant-preview-640x360.png', import.meta.url);
+  const [avatarBytes, previewBytes] = await Promise.all([readFile(avatarPath), readFile(previewPath)]);
+  async function telegramSnapshot() {
+    const profile = await inspectTelegram(telegram, botUsername, edge.publicUrl);
+    const avatar = await inspectTelegramAvatar(telegram, profile.bot.id, avatarBytes);
+    return { profile, avatar };
+  }
+  const telegramPlan = await telegramSnapshot();
   const plan = {
     release, publicUrl: edge.publicUrl, backendOrigin: backend.backendOrigin,
     targets: { pullZoneId: cdn.pullZoneId, storageZoneId: cdn.storageZoneId, appName: magic.appName,
       appId: backend.state.appId, databaseName: magic.databaseName, databaseId: backend.state.database.id,
       region: magic.region, databaseRegion: magic.databaseRegion, registryId: magic.registryId,
       telegramBotUsername: magic.telegramBotUsername },
-    changes: [...backend.changes, ...edge.changes],
+    changes: [...backend.changes, ...edge.changes, ...telegramPlan.profile.changes, ...telegramPlan.avatar.changes],
     purge: edge.state.purge,
+    telegramBotFather: {
+      mode: 'manual',
+      mainMiniAppEnabled: telegramPlan.profile.bot.hasMainApp,
+      url: edge.publicUrl,
+      directLink: `https://t.me/${telegramPlan.profile.bot.username}/app`,
+      shortName: 'app',
+      copy: telegramProfileCopy,
+      preview: { path: 'media/telegram/iwant-preview-640x360.png',
+        digest: createHash('sha256').update(previewBytes).digest('hex'), languages: ['ru', 'en'] },
+    },
   };
   const planDigest = sealPlan(plan, apiKey, {
     databaseToken: magic.databaseToken, telegramBotToken: magic.telegramBotToken,
     jevApiKey: magic.jevApiKey, storagePassword: cdn.storagePassword, backend: backend.state, edge: edge.state,
+    telegram: { profile: telegramPlan.profile.state, avatar: telegramPlan.avatar.state },
   });
   console.log(JSON.stringify({ planDigest, ...plan }, null, 2));
   if (mode === 'plan') {
@@ -98,7 +124,20 @@ async function main() {
   }
   await applyCdn(cdn, dist, edge, origin);
   await assertPublicRelease(edge.publicUrl, release, await readFile(join(dist.distDir, 'index.html'), 'utf8'));
-  console.log(`Bunny deployment verified for v${release.version} at ${edge.publicUrl}`);
+  if (!isDeepStrictEqual(telegramPlan, await telegramSnapshot())) {
+    throw new Error('Telegram settings changed during the Bunny rollout. Generate a fresh plan before updating the bot.');
+  }
+  await applyTelegram(telegram, telegramPlan.profile);
+  await applyTelegramAvatar(telegram, telegramPlan.avatar, avatarBytes);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const verified = await telegramSnapshot();
+    if (!verified.profile.changes.length && !verified.avatar.changes.length) {
+      console.log(`Bunny deployment and Telegram profile verified for v${release.version} at ${edge.publicUrl}`);
+      return;
+    }
+    if (attempt < 3) await delay(1500);
+  }
+  throw new Error('Bunny is serving the release. Telegram profile verification did not converge. Generate a fresh plan to inspect what remains.');
 }
 
 try {

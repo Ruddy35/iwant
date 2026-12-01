@@ -52,7 +52,8 @@ jobs:
               exit 1
             fi
           fi
-      - name: Plan or apply Bunny configuration and release
+      - run: npm ci --ignore-scripts
+      - name: Plan or apply Bunny and Telegram configuration
         env:
           OPERATION: ${{ inputs.operation }}
           PLAN_DIGEST: ${{ inputs.plan_digest }}
