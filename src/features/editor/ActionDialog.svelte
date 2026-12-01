@@ -18,6 +18,7 @@
     formError: string;
     saving: boolean;
     imageBusy: boolean;
+    hasNativeBack: boolean;
     shareLink: string;
     listTitle: string;
     notice: string;
@@ -35,7 +36,7 @@
 
   let {
     dialog = $bindable(null), modal, editing, order = $bindable(), orderChanged, form = $bindable(), formError, saving,
-    imageBusy = $bindable(false), shareLink, listTitle, notice, today, onDismiss, onClose, onSave, onOpen, onCopyLink,
+    imageBusy = $bindable(false), hasNativeBack, shareLink, listTitle, notice, today, onDismiss, onClose, onSave, onOpen, onCopyLink,
     onSendLink, onOutbound, editable, demo,
   }: Props = $props();
 
@@ -60,6 +61,7 @@
   });
   const deleting = $derived(modal === 'deleteList' || modal === 'deleteWish');
   const wish = $derived(editing && 'price' in editing ? editing : null);
+  const showReservation = $derived(wish && (demo || !wish.reserved || wish.mine));
   const cancelling = $derived(modal === 'reserve' && Boolean(wish?.mine));
   const title = $derived.by(() => {
     switch (modal) {
@@ -78,19 +80,17 @@
 
 <dialog class="action-dialog" class:editor-screen={isEditor || modal === 'order' || modal === 'details'} bind:this={dialog} aria-labelledby="dialog-title"
   onclose={() => { imageBusy = false; onClose(); }} oncancel={(event) => { if (saving || imageBusy) event.preventDefault(); }}>
-  <header class="dialog-head" class:details-head={modal === 'details'}>
-    {#if modal !== 'details'}
+  {#if modal !== 'details'}
+    <header class="dialog-head">
       <div>
         {#if isEditor || modal === 'order'}
           <p class="dialog-eyebrow">{modal === 'list' && !editing ? 'Мои списки' : listTitle}</p>
         {/if}
         <h2 id="dialog-title">{title}</h2>
       </div>
-    {:else}
-      <p class="dialog-eyebrow">{listTitle}</p>
-    {/if}
-    <button type="button" class="button outline close-modal" aria-label="Закрыть" onclick={onDismiss} disabled={saving || imageBusy}><Icon name="close" /></button>
-  </header>
+      <button type="button" class="button outline close-modal" aria-label="Закрыть" onclick={onDismiss} disabled={saving || imageBusy}><Icon name="close" /></button>
+    </header>
+  {/if}
 
   {#if modal === 'share'}
     <div class="dialog-body">
@@ -103,7 +103,7 @@
       {#if notice}<p class="dialog-notice" role="status">{notice}</p>{/if}
     </div>
   {:else if modal === 'details' && wish}
-    <div class="dialog-body wish-details">
+    <div class="dialog-body wish-details" tabindex="-1">
       <article class="details-card">
         <div class="wish-image details-photo" class:empty-photo={!wish.image}>
           <WishPhoto image={wish.image} loading="eager" />
@@ -123,13 +123,16 @@
         </div>
       </article>
     </div>
-    {#if editable || demo || !wish.reserved || wish.mine}
+    {#if !hasNativeBack || editable || showReservation}
       <footer class="form-footer detail-actions">
         {#if editable}
           <button class="button primary" onclick={() => onOpen('wish', wish)}><Icon name="edit" size={17} /> Редактировать</button>
-        {:else}
+        {:else if showReservation}
           {#if demo}<p class="dialog-notice">Бронь доступна в личных списках.</p>{/if}
           <button class="button" class:primary={!wish.mine} class:outline={wish.mine} disabled={demo} onclick={() => onOpen('reserve', wish)}>{wish.mine ? 'Снять бронь' : 'Забронировать'}</button>
+        {/if}
+        {#if !hasNativeBack}
+          <button type="button" class="button outline" onclick={onDismiss}>Назад к списку</button>
         {/if}
       </footer>
     {/if}

@@ -102,6 +102,38 @@ test('Bunny HTTP preserves signed v1 lists, reservations, history, private photo
   await owner.json('/appearance', 'POST', { action: 'set', look: 'gallery', tone: 'blue' });
   assert.deepEqual(await owner.json('/appearance', 'POST', { action: 'get' }), { look: 'gallery', tone: 'blue', autoAvailable: false });
 
+  const originalFetch = globalThis.fetch;
+  const upstream: string[] = [];
+  const remote = t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin === origin) return originalFetch(input, init);
+    if (url.hostname === 'api.telegram.org') {
+      const method = url.pathname.split('/').at(-1);
+      if (method === 'getChat') return Response.json({ ok: true, result: { bio: 'I am a woman.' } });
+      if (method === 'getUserProfilePhotos') return Response.json({ ok: true, result: { photos: [] } });
+    }
+    assert.equal(url.href, 'https://api.typesafe.ai/v1/systemone');
+    upstream.push(new Headers(init?.headers).get('Authorization') || '');
+    return Response.json({ answers: { profile: {
+      type: 'choice', choice: 'female', confidence: .8, probabilities: { male: .02, female: .96, unknown: .02 },
+    } } });
+  });
+  process.env.JEV_API_KEY = 'test-jev-key';
+  try {
+    const resolve = { action: 'resolve' };
+    await createClient(origin).json('/appearance', 'POST', resolve, 401);
+    assert.deepEqual(await owner.json('/appearance', 'POST', resolve),
+      { look: 'gallery', tone: 'blue', autoAvailable: false, status: 'selected' });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      assert.deepEqual(await visitor.json('/appearance', 'POST', resolve),
+        { look: 'editorial', tone: 'rose', autoAvailable: false, status: 'selected' });
+    }
+    assert.deepEqual(upstream, ['Bearer test-jev-key']);
+  } finally {
+    delete process.env.JEV_API_KEY;
+    remote.mock.restore();
+  }
+
   const down = t.mock.method(db, 'get', async () => { throw new Error('private DB message'); });
   const unavailable = await fetch(origin + '/api/healthz');
   assert.equal(unavailable.status, 503);

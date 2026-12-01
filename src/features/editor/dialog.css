@@ -97,9 +97,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .confirm-copy, .dialog-notice, .field-hint { color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
 .field-hint { margin-top: -14px; font-size: 13px; }
 .dialog-notice { font-size: 13px; }
-.details-head { padding-block: 9px; align-items: center; }
-.details-head .dialog-eyebrow { margin: 0; }
-.wish-details { overflow-wrap: anywhere; }
+.wish-details { padding-top: var(--dialog-inset); overflow-wrap: anywhere; }
 .details-card, .details-copy, .details-fields { display: grid; gap: 16px; }
 .details-card .details-photo { aspect-ratio: 4 / 5; max-height: 55dvh; border-radius: var(--r-photo, 16px); }
 .details-photo.empty-photo { align-content: center; gap: 6px; border: 1px dashed var(--line-strong, var(--line)); background: var(--surface); }
@@ -109,7 +107,8 @@ body:has(dialog[open]) { overflow: hidden; }
 .details-fields dd { margin: 0; white-space: pre-wrap; color: var(--muted); }
 .details-fields .detail-price { font: italic 500 28px/1.1 var(--display); color: var(--text); }
 .shop-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--accent); text-underline-offset: 4px; }
-.detail-actions .dialog-notice { margin: 0 0 8px; text-align: center; }
+.detail-actions { display: grid; gap: 8px; }
+.detail-actions .dialog-notice { margin: 0; text-align: center; }
 .booking-state { display: inline-flex; align-items: center; gap: 7px; width: fit-content; color: var(--muted); font-size: 13px; }
 .booking-state::before { content: ''; width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; }
 .booking-state.taken::before { background: currentColor; }

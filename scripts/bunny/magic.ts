@@ -144,7 +144,7 @@ async function findApp(request: AccountRequest, config: MagicConfig) {
 }
 
 // Quick Deploy can return separate image fields, a namespaced imageName, or a GHCR reference.
-function quickImage(container: Container, image: Image) {
+function compareImage(container: Container, image: Image) {
   const repo = `${image.imageNamespace}/${image.imageName}`;
   const namespace = container.imageNamespace?.toLowerCase();
   const digests = [];
@@ -186,7 +186,7 @@ function getContainer(app: Application, config: MagicConfig, image: Image) {
       container.name?.toLowerCase() === config.appName.toLowerCase();
     const ownerMatches = owner?.value === config.appName;
     const ownerHidden = hidden(owner?.value);
-    const {repositoryMatches, digestMatches} = quickImage(container, image);
+    const {repositoryMatches, digestMatches} = compareImage(container, image);
     const registryIdentified = typeof container.imageRegistryId === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(container.imageRegistryId);
     const strict = app.name === config.appName && container.name === app.name && ownerMatches && sameRepo && repositoryMatches;
     const recover = explicitId && namesMatch && repositoryMatches && registryIdentified &&
@@ -274,7 +274,7 @@ async function resolveMagic(config: MagicConfig, release: MagicRelease) {
   const container = app ? getContainer(app, config, image) : undefined;
   const endpoint = container && getEndpoint(container);
   const backendOrigin = endpoint ? endpointOrigin(endpoint) : null;
-  const quick = container && container.name !== 'api' ? quickImage(container, image) : undefined;
+  const quick = container && container.name !== 'api' ? compareImage(container, image) : undefined;
   if (quick && container && !config.registryId) image.imageRegistryId = container.imageRegistryId;
   const fields = environment(config, container, db, release);
   const changes: Change[] = [];
@@ -337,6 +337,7 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
   const live = await resolveMagic(config, release);
   if (!isDeepStrictEqual(live.inspection, inspected)) throw new Error('Magic or Database plan changed. Generate a new plan.');
   const {request, image, container, fields} = live;
+  const imageFields = {...image, image: `ghcr.io/${image.imageNamespace}/${image.imageName}:${image.imageTag}@${image.imageDigest}`};
   const missing = fields.filter(v => v.action === 'require').map(v => v.name);
   if (missing.length) throw new Error(`Missing required environment values: ${missing.join(', ')}`);
   const db = await ensureDatabase(request, live.inspection.state.database);
@@ -357,7 +358,7 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
       regionSettings: {allowedRegionIds: [config.region], requiredRegionIds: [config.region], maxAllowedRegions: 1},
       volumes: [],
       containerTemplates: [{
-        name: 'api', ...image, image: `ghcr.io/${image.imageNamespace}/${image.imageName}:${image.imageTag}@${image.imageDigest}`,
+        name: 'api', ...imageFields,
         imagePullPolicy: 'always', environmentVariables: variables, endpoints: [endpointRequest], volumeMounts: [],
         probes: {readiness: {
           httpGet: {request: {portNumber: 8080, path: '/healthz'}},
@@ -377,7 +378,7 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
         || (updateEnvironment && !isDeepStrictEqual(latest.environmentVariables, container.environmentVariables))) {
         throw new Error('Container configuration changed during apply. Generate a new plan.');
       }
-      await request(path, 'PATCH', {...live.updateImage && image, ...updateEnvironment && {environmentVariables: variables}});
+      await request(path, 'PATCH', {...live.updateImage && imageFields, ...updateEnvironment && {environmentVariables: variables}});
     }
     if (!live.endpoint) await request(`${path}/endpoints`, 'POST', endpointRequest);
     if (live.app && needsDeployment(live.app.status)) {
@@ -389,9 +390,14 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
     }
   }
   const id = appId;
-  const endpoint = await waitFor('Magic API endpoint assignment', async () => {
+  const endpoint = await waitFor('Magic API endpoint and release image', async () => {
     const app = await readApp(request, id);
-    const ep = getEndpoint(getContainer(app, config, image));
+    const current = getContainer(app, config, image);
+    if (live.updateImage) {
+      const {repositoryMatches, digestMatches, tagMatches} = compareImage(current, image);
+      if (!repositoryMatches || !digestMatches || !tagMatches || current.imageRegistryId !== image.imageRegistryId) return null;
+    }
+    const ep = getEndpoint(current);
     return ep?.publicHost && ep.pullZoneId ? ep : null;
   });
   const origin = endpointOrigin(endpoint);

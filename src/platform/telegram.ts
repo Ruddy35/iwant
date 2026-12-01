@@ -135,7 +135,7 @@ export function initTelegram(onReady: (backButton: TelegramBackButton | undefine
       app.exitFullscreen?.();
     }
 
-    onReady(app.BackButton);
+    onReady(app.isVersionAtLeast?.('6.1') === false ? undefined : app.BackButton);
     cleanup = () => {
       app.offEvent('themeChanged', updateTheme);
       app.offEvent('fullscreenChanged', updateFullscreen);

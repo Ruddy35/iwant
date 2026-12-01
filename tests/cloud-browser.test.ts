@@ -14,12 +14,22 @@ type Invoke = (endpoint: string, data: object) => Promise<Outcome>;
 async function bridge(context: BrowserContext, user: number, invoke: Invoke) {
   await context.exposeFunction('invokeWishlistFixture', invoke);
   await context.addInitScript(userId => {
+    const backEvents = new EventTarget();
+    let backVisible = false;
+    window.addEventListener('press-telegram-back', () => {
+      if (backVisible) backEvents.dispatchEvent(new Event('click'));
+    });
     const scope = window as typeof window & { invokeWishlistFixture: Invoke; Telegram?: object };
     scope.Telegram = { WebApp: {
       initData: new URLSearchParams({ user: JSON.stringify({ id: userId }) }).toString(),
       platform: 'web',
       colorScheme: 'light',
       ready() {}, expand() {}, onEvent() {}, offEvent() {},
+      BackButton: {
+        show() { backVisible = true; }, hide() { backVisible = false; },
+        onClick(handler: () => void) { backEvents.addEventListener('click', handler); },
+        offClick(handler: () => void) { backEvents.removeEventListener('click', handler); },
+      },
       Serverless: {
         call(endpoint: string, data: object, callback: (error: Error | null, result: unknown) => void) {
           void scope.invokeWishlistFixture(endpoint, JSON.parse(JSON.stringify(data))).then(result => {
@@ -79,6 +89,7 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
   await page.goto(server.origin);
   await page.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
   await page.waitForFunction(() => document.documentElement.dataset.design === 'glam');
+  assert.deepEqual(sdkCalls.find(call => call.endpoint === 'wishlistAppearance')?.data, { v: 1, action: 'get' });
   assert.deepEqual(sdkCalls.find(call => call.endpoint === 'wishlist')?.data, { v: 1, method: 'GET', path: '/home?include=list' });
   assert.equal(await page.getByRole('dialog').count(), 0);
   assert.equal(await page.getByRole('button', { name: /палитра|JEV/i }).count(), 0);
@@ -101,6 +112,10 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
   await page.getByRole('heading', { name: 'Наручные часы' }).waitFor();
   assert.deepEqual(requests, []);
 
+  jevFixture.bio = 'Собираю идеи для подарков.';
+  jevFixture.response = {
+    answers: { profile: { type: 'choice', choice: 'unknown', probabilities: { male: .01, female: .01, unknown: .98 }, confidence: .9 } },
+  };
   const guest = await browser.newContext({ viewport: { width: 320, height: 640 } });
   await bridge(guest, 502, fixtureCall(502));
   const friend = await guest.newPage();
@@ -113,7 +128,12 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
   assert.equal(await friend.getByRole('dialog').count(), 0);
   await friend.getByRole('button', { name: 'Наручные часы' }).click();
   const details = friend.getByRole('dialog', { name: 'Наручные часы' });
-  await details.getByRole('button', { name: 'Закрыть' }).click();
+  await details.getByRole('heading', { name: 'Наручные часы' }).waitFor();
+  assert.equal(await details.getByText('Список Telegram', { exact: true }).count(), 0);
+  assert.equal(await details.getByRole('button', { name: /Закрыть|Назад к списку/ }).count(), 0);
+  await friend.evaluate(() => window.dispatchEvent(new Event('press-telegram-back')));
+  await details.waitFor({ state: 'hidden' });
+  await friend.getByRole('heading', { name: 'Список Telegram', exact: true }).waitFor();
   const date = futureDate();
   await friend.getByRole('button', { name: 'Забронировать', exact: true }).click();
   await friend.getByRole('dialog').getByLabel('Дата подарка').fill(date);
@@ -126,9 +146,14 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
   await friend.waitForFunction(() => document.documentElement.dataset.design === 'brut');
   assert.equal(await chooser.count(), 0);
   assert.equal(await friend.getByRole('button', { name: /палитра|сменить оформление|JEV/i }).count(), 0);
-  assert.ok(sdkCalls.some(call => call.user === 502 && call.endpoint === 'wishlistAppearance'
-    && 'action' in call.data && call.data.action === 'set'));
-  assert.deepEqual([jevFixture.chatReads.length, jevFixture.avatarReads.length, jevFixture.calls.length], [0, 0, 0]);
+  assert.deepEqual(sdkCalls.filter(call => call.user === 502 && call.endpoint === 'wishlistAppearance').map(call => call.data), [
+    { v: 1, action: 'resolve' },
+    { v: 1, action: 'set', look: 'gallery', tone: 'blue' },
+    { v: 1, action: 'get' },
+  ]);
+  assert.deepEqual(jevFixture.chatReads, [502]);
+  assert.deepEqual(jevFixture.avatarReads, [502]);
+  assert.equal(jevFixture.calls.length, 1);
 
   await friend.getByRole('button', { name: 'Снять бронь', exact: true }).click();
   await friend.getByRole('dialog').getByRole('button', { name: 'Снять бронь', exact: true }).click();
@@ -158,4 +183,31 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
     const event = events.filter({ hasText: action });
     assert.equal(await event.locator(`time[datetime="${date}"]`).isVisible(), true);
   }
+
+  jevFixture.bio = 'I am a man.';
+  jevFixture.response = {
+    answers: { profile: { type: 'choice', choice: 'male', probabilities: { male: .97, female: .01, unknown: .02 }, confidence: .93 } },
+  };
+  const newcomer = await browser.newContext();
+  await bridge(newcomer, 503, fixtureCall(503));
+  const firstVisit = await newcomer.newPage();
+  await firstVisit.goto(server.origin);
+  await firstVisit.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
+  assert.equal(await firstVisit.locator('html').getAttribute('data-design'), 'brut');
+  assert.equal(await firstVisit.getByRole('dialog').count(), 0);
+  assert.deepEqual(sdkCalls.filter(call => call.user === 503 && call.endpoint === 'wishlistAppearance').map(call => call.data),
+    [{ v: 1, action: 'resolve' }]);
+  assert.deepEqual(jevFixture.chatReads, [502, 503]);
+  assert.equal(jevFixture.calls.length, 2);
+
+  await firstVisit.goto(server.origin + '/?list=example');
+  const demoWish = 'Камера моментальной печати';
+  await firstVisit.getByRole('button', { name: demoWish, exact: true }).click();
+  const demoDetails = firstVisit.getByRole('dialog', { name: demoWish });
+  await demoDetails.getByRole('heading', { name: demoWish }).waitFor();
+  assert.equal(await demoDetails.getByText('На день рождения', { exact: true }).count(), 0);
+  assert.equal(await demoDetails.getByRole('button', { name: /Закрыть|Назад к списку/ }).count(), 0);
+  await firstVisit.evaluate(() => window.dispatchEvent(new Event('press-telegram-back')));
+  await demoDetails.waitFor({ state: 'hidden' });
+  await firstVisit.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
 });

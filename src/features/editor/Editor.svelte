@@ -12,6 +12,7 @@
   interface Props {
     list: Wishlist | null;
     modal: ModalType | '';
+    hasNativeBack: boolean;
     shareLink: string;
     notice: string;
     notify: (message: string) => void;
@@ -21,7 +22,7 @@
     onOutbound: (event: MouseEvent, wish: Wish) => void;
   }
 
-  let { list = $bindable(), modal = $bindable(), shareLink, notice, notify,
+  let { list = $bindable(), modal = $bindable(), hasNativeBack, shareLink, notice, notify,
     onShowList, onDeleteList, onViewWish, onOutbound }: Props = $props();
   let dialog = $state<HTMLDialogElement | null>(null);
   let editing = $state<ModalItem | null>(null);
@@ -159,7 +160,7 @@
   }
 </script>
 
-<ActionDialog bind:dialog bind:order {orderChanged} bind:form bind:imageBusy {modal} {editing} {formError} {saving} {shareLink} {notice}
+<ActionDialog bind:dialog bind:order {orderChanged} bind:form bind:imageBusy {modal} {editing} {formError} {saving} {hasNativeBack} {shareLink} {notice}
   listTitle={list?.title || ''} {today} onDismiss={dismiss} onClose={() => modal = ''} onSave={save} onOpen={open}
   onCopyLink={copyLink} onSendLink={sendLink} {onOutbound}
   editable={Boolean(list?.editable)} demo={Boolean(list?.demo)} />

@@ -2,9 +2,14 @@ import { db } from 'sdk';
 
 const looks = ['editorial', 'gallery', 'compact'] as const;
 const tones = ['rose', 'blue'] as const;
+// Positive timestamps represent completed attempts from v1. More recent clients can
+// distinguish verified uncertainty from legacy attempts with no recorded outcome.
+const uncertainAttempt = -1;
+const leaseMs = 60_000;
 
 export type Look = typeof looks[number];
 export type Tone = typeof tones[number];
+export type Suggestion = Tone | 'uncertain' | 'unavailable';
 
 export function isLook(value: unknown): value is Look {
   return looks.some(look => look === value);
@@ -22,7 +27,7 @@ export async function loadAppearance(user: string) {
   return {
     look: isLook(result?.look) ? result.look : 'editorial' as const,
     tone: isTone(result?.tone) ? result.tone : null,
-    tried: Boolean(result?.attempted_at),
+    attemptedAt: result?.attempted_at ?? 0,
   };
 }
 
@@ -39,18 +44,31 @@ export async function saveManual(user: string, look: Look, tone: Tone) {
   );
 }
 
-export async function claimSuggestion(user: string) {
-  const result = await db.run(
-    'INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES (:user, :at) '
-      + "ON CONFLICT(user_id) DO UPDATE SET attempted_at = excluded.attempted_at WHERE attempted_at = 0 AND tone = ''",
-    { ':user': user, ':at': Date.now() },
-  );
-  return result.rowsAffected === 1;
+export function attemptStatus(attemptedAt: number) {
+  if (attemptedAt === uncertainAttempt) return 'uncertain';
+  if (attemptedAt > 0) return 'unavailable';
+  if (attemptedAt < 0 && -attemptedAt > Date.now() - leaseMs) return 'pending';
+  return null;
 }
 
-export async function saveSuggestion(user: string, tone: Tone) {
+export async function claimSuggestion(user: string) {
+  const now = Date.now();
+  const claim = -now;
+  const result = await db.run(
+    'INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES (:user, :claim) '
+      + 'ON CONFLICT(user_id) DO UPDATE SET attempted_at = excluded.attempted_at '
+      + "WHERE tone = '' AND (attempted_at = 0 OR attempted_at < :uncertain AND attempted_at >= :expired)",
+    { ':user': user, ':claim': claim, ':uncertain': uncertainAttempt, ':expired': -(now - leaseMs) },
+  );
+  return result.rowsAffected === 1 ? claim : null;
+}
+
+export async function finishSuggestion(user: string, claim: number, result: Suggestion, retryFailure: boolean) {
+  let finishedAt = Date.now();
+  if (result === 'uncertain') finishedAt = uncertainAttempt;
+  if (result === 'unavailable' && retryFailure) finishedAt = 0;
   await db.run(
-    "UPDATE wishlist_appearance SET tone = :tone WHERE user_id = :user AND tone = ''",
-    { ':user': user, ':tone': tone },
+    "UPDATE wishlist_appearance SET tone = :tone, attempted_at = :finished WHERE user_id = :user AND attempted_at = :claim AND tone = ''",
+    { ':user': user, ':claim': claim, ':finished': finishedAt, ':tone': isTone(result) ? result : '' },
   );
 }

@@ -229,7 +229,9 @@ test('explicit Quick Deploy recovery verifies the digest, restores ownership and
       assert.ok(plan.changes.some(change => change.field === 'IWANT_DEPLOYMENT_OWNER'));
       assert.ok(!plan.changes.some(change => change.field === 'image'));
       await deploy();
-      assert.ok(requests.every(r => r.method !== 'PATCH' || !Object.hasOwn(r.body as object, 'imageRegistryId')));
+      for (const patch of requests.filter(r => r.method === 'PATCH')) {
+        assert.deepEqual(Object.keys(patch.body as object), ['environmentVariables']);
+      }
       assert.deepEqual((await inspectMagic(config, release)).changes, []);
     });
   }
@@ -240,6 +242,8 @@ test('subsequent Quick Deploy rollout updates existing image defaults and keeps 
   config.appId = state.app!.id;
   container.imageRegistryId = 'registry-id';
   container.imageDigest = release.image.split('@')[1];
+  const previousRef = `ghcr.io/owner/iwant:v${release.version}@${container.imageDigest}`;
+  container.image = previousRef;
   container.environmentVariables.push(
     {name: 'IWANT_COMMIT', value: release.commit}, {name: 'IWANT_VERSION', value: release.version},
     {name: 'PORT', value: '8080'}, {name: 'NODE_ENV', value: 'production'}, {name: 'CUSTOM', value: 'custom-value'},
@@ -248,13 +252,31 @@ test('subsequent Quick Deploy rollout updates existing image defaults and keeps 
   await deploy();
   const next = {image: release.image.replace('a'.repeat(64), 'c'.repeat(64)), version: '0.5.1', commit: 'd'.repeat(40)};
   const fetch = config.fetch!;
-  config.fetch = (url, init) => new URL(String(url)).pathname === '/healthz'
-    ? Promise.resolve(Response.json({ok: true, version: next.version, commit: next.commit}, {headers: {'Cache-Control': 'no-store'}}))
-    : fetch(url, init);
+  let patched = false;
+  let templateReads = 0;
+  let readsAtHealth = 0;
+  config.fetch = async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/healthz') {
+      readsAtHealth = templateReads;
+      return Response.json({ok: true, version: next.version, commit: next.commit}, {headers: {'Cache-Control': 'no-store'}});
+    }
+    const response = await fetch(url, init);
+    if (init?.method === 'PATCH') patched = true;
+    if (patched && path === '/mc/apps/app-1' && ++templateReads === 1) {
+      // Split fields have propagated while the full image reference still points to the old release.
+      const app = await response.json() as NonNullable<typeof state.app>;
+      app.containerTemplates[0].image = previousRef;
+      return Response.json(app);
+    }
+    return response;
+  };
   requests.length = 0;
   const plan = await inspectMagic(config, next);
   assert.deepEqual(plan.changes.map(c => c.field), ['image', 'IWANT_COMMIT', 'IWANT_VERSION']);
   await applyMagic(config, next, plan);
+  assert.equal(container.image, `ghcr.io/owner/iwant:v${next.version}@${next.image.split('@')[1]}`);
+  assert.equal(readsAtHealth, 2);
   assert.equal(container.imageRegistryId, 'registry-id');
   const vars = Object.fromEntries(container.environmentVariables.map(v => [v.name, v.value]));
   assert.deepEqual([vars.IWANT_COMMIT, vars.IWANT_VERSION, vars.PORT, vars.NODE_ENV, vars.CUSTOM],
