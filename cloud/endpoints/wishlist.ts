@@ -40,7 +40,7 @@ export default async function wishlist(payload: unknown, ctx?: InvocationContext
       const requested = params.get('list');
       const id = requested ?? home.lists[0]?.id ?? example.id;
       if (!validId.test(id)) fail(404, 'Страница не найдена.');
-      home.selected = await getList(id, user, include === 'list' && requested !== undefined);
+      home.selected = await getList(id, user, requested !== undefined);
     }
     return home;
   }

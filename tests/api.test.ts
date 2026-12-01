@@ -66,8 +66,10 @@ test('HTTP API and SQLite persistence', async t => {
     const wishPath = `${path}/wishes/${list.wishes[0].id}`;
     const reservation = wishPath + '/reserve';
     const history = path + '/history';
-    assert.equal((await guest.json<Wishlist>(path)).editable, false);
-    await visitor.json(path);
+    assert.equal((await guest.json<HomeResponse>('/home?include=list&list=' + created.id)).selected?.editable, false);
+    assert.equal((await visitor.json<HomeResponse>('/home?include=history&list=' + created.id)).selected?.editable, false);
+    await owner.json('/home?include=history&list=' + created.id);
+    await owner.json(wishPath + '/view', 'POST');
     await owner.json(reservation, 'PUT', {}, 403);
     await guest.json(wishPath, 'DELETE', undefined, 403);
     await guest.json(history, 'GET', undefined, 403);
@@ -90,6 +92,8 @@ test('HTTP API and SQLite persistence', async t => {
     assert.equal(thirdPartyView.date, '');
     assert.equal((await owner.json<Wishlist>(path)).wishes[0].date, date);
     await winner.json(reservation, 'PUT', { date });
+    const newDate = '2111-12-31';
+    await winner.json(reservation, 'PUT', { date: newDate });
     await loser.json(reservation, 'DELETE', undefined, 409);
     assert.ok(!(await winner.json<Wishlist>(reservation, 'DELETE')).wishes[0].reserved);
 
@@ -97,10 +101,12 @@ test('HTTP API and SQLite persistence', async t => {
     const types = activity.events.map(event => event.type);
     assert.deepEqual([...new Set(types)].sort(), ['cancel', 'list_view', 'outbound', 'reserve', 'wish_view']);
     assert.equal(types.filter(type => type === 'list_view').length, 2);
-    assert.equal(types.filter(type => type === 'reserve').length, 1);
-    assert.equal(types.filter(type => type === 'cancel').length, 1);
-    assert.equal(activity.events[0].wishTitle, title);
-    assert.equal(activity.events[0].date, date);
+    assert.equal(types.filter(type => type === 'wish_view').length, 1);
+    const bookings = activity.events.filter(event => event.type === 'reserve' || event.type === 'cancel');
+    assert.deepEqual(bookings.map(event => [event.type, event.date]), [
+      ['cancel', newDate], ['reserve', newDate], ['reserve', date],
+    ]);
+    assert.ok(bookings.every(event => event.actorId === bookings[0].actorId && event.wishTitle === title));
     const visitorActor = activity.actors.find(actor => actor.actor === 'Тестовый гость');
     assert.ok(visitorActor);
     assert.ok(activity.actors.some(actor => /^Гость [A-F0-9]{6}$/.test(actor.actor)));
@@ -114,7 +120,7 @@ test('HTTP API and SQLite persistence', async t => {
     assert.ok(firstPage.nextBefore);
     const nextPage = await owner.json<HistoryResponse>(history + '?before=' + firstPage.nextBefore);
     const combined = [...firstPage.events, ...nextPage.events];
-    assert.equal(combined.length, 47);
+    assert.equal(combined.length, 48);
     assert.ok(combined.every((event, index) => index === 0 || event.id < combined[index - 1].id));
 
     await owner.json(wishPath, 'PATCH', { title: 'Новая прогулка' });
