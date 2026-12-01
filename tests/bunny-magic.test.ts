@@ -7,7 +7,7 @@ const release = {image: `ghcr.io/owner/iwant@sha256:${'a'.repeat(64)}`, version:
 const db = {Id: 'db-1', Name: 'iwant', Url: 'libsql://example.lite.bunnydb.net', BlockReads: false, BlockWrites: false};
 const endpoint = {
   id: 'ep-1', displayName: 'api', type: 'cdn', isSslEnabled: false,
-  publicHost: 'mc-example.bunny.run', pullZoneId: '532', portMappings: [{containerPort: 8080}],
+  publicHost: 'mc-example.bunny.run', pullZoneId: '532', portMappings: [{containerPort: 8080, protocols: ['tcp']}],
 };
 interface Template {
   id: string; name: string; imageDigest: string; imageTag: string; endpoints: typeof endpoint[];
@@ -20,7 +20,7 @@ function fixture() {
     db: null as typeof db | null,
     app: null as {id: string; name: string; containerTemplates: Template[]; status: string} | null,
     zone: {MagicContainersAppId: 'app-1', MagicContainersEndpointId: 'ep-1',
-      CacheControlMaxAgeOverride: -1, CacheControlPublicMaxAgeOverride: -1, EdgeRules: [] as unknown[],
+      CacheControlMaxAgeOverride: -1, CacheControlPublicMaxAgeOverride: -1, EdgeRules: null as unknown[] | null,
       CacheErrorResponses: false, IgnoreQueryStrings: true, EnableRequestCoalescing: true, UseStaleWhileOffline: false, UseStaleWhileUpdating: false, BlockPostRequests: false},
   };
   const config: MagicConfig = {
@@ -58,7 +58,7 @@ function fixture() {
     if (path === '/mc/apps' && method === 'GET') return result({items: state.app ? [state.app] : []});
     if (path === '/mc/apps' && method === 'POST') {
       const [template] = body.containerTemplates;
-      assert.deepEqual(template.endpoints[0].cdn.portMappings[0], {containerPort: 8080, protocols: ['tcp']});
+      assert.deepEqual(template.endpoints[0].cdn.portMappings, [{containerPort: 8080}]);
       state.app = {id: 'app-1', name: body.name, status: 'active', containerTemplates: [{...template, id: 'api-1', endpoints: [endpoint]}]};
       return result({id: state.app.id});
     }
@@ -66,6 +66,11 @@ function fixture() {
     if (path === '/mc/apps/app-1/containers/api-1' && method === 'PATCH') {
       Object.assign(state.app!.containerTemplates[0], body);
       return result(state.app!.containerTemplates[0]);
+    }
+    if (path === '/mc/apps/app-1/containers/api-1/endpoints' && method === 'POST') {
+      assert.deepEqual(body.cdn.portMappings, [{containerPort: 8080}]);
+      state.app!.containerTemplates[0].endpoints = [endpoint];
+      return result(endpoint);
     }
     if (path === '/pullzone/532' && method === 'GET') return result(state.zone);
     if (path === '/pullzone/532' && method === 'POST') {Object.assign(state.zone, body); return result();}
@@ -92,6 +97,13 @@ test('first deployment plans without writes, issues a database-only token, disab
   requests.length = 0;
   await applyMagic(config, release, second);
   assert.ok(requests.every(r => r.method === 'GET'));
+});
+
+test('restoring a missing CDN endpoint also omits Anycast-only port mapping fields', async () => {
+  const {state, deploy} = fixture();
+  await deploy();
+  state.app!.containerTemplates[0].endpoints = [];
+  assert.equal(await deploy(), 'https://mc-example.bunny.run');
 });
 
 test('an image rollout preserves masked and unmanaged variables and settings', async () => {
@@ -147,6 +159,24 @@ test('HTTP validation errors leave all submitted secrets out of diagnostics', as
     assert.doesNotMatch(String(error), /secret-value/);
     return true;
   });
+});
+
+test('create validation reports only recognized field names and error codes', async () => {
+  const {config, deploy} = fixture();
+  const original = config.fetch!;
+  config.fetch = async (url, init) => {
+    if (new URL(String(url)).pathname === '/mc/apps' && init?.method === 'POST') {
+      return Response.json({
+        title: 'telegram-secret-value', detail: 'new-db-secret-value', code: 'VALIDATION_FAILED',
+        errors: [
+          {field: 'ContainerTemplates[0].Endpoints[0].Cdn.PortMappings[0].Protocols', message: 'account-secret-value'},
+          {field: 'nested.arbitrary-secret-value', code: 'unrecognized-secret-value', message: 'jev-secret-value'},
+        ],
+      }, {status: 400, statusText: 'custom-secret-value'});
+    }
+    return original(url, init);
+  };
+  await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request (validationFailed, protocols)'});
 });
 
 test('a retry after an ambiguous application creation response reuses the database and token', async () => {
