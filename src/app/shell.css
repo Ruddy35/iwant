@@ -13,8 +13,10 @@
   gap: 16px;
   padding-block: 13px;
 }
-.topbar nav, .topbar-actions { display: flex; align-items: center; gap: 5px; }
 .topbar nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -28,7 +30,7 @@
   min-height: 40px;
 }
 .topbar nav button.current { color: var(--canvas); background: var(--ink); }
-.topbar-actions .new-list, .topbar-actions > .appearance-trigger { border-radius: 999px; }
+.topbar .new-list { border-radius: 999px; }
 main.shell { padding-top: clamp(24px, 3.4vw, 44px); padding-bottom: clamp(40px, 7vw, 85px); }
 
 @media (max-width: 650px) {
@@ -44,10 +46,8 @@ main.shell { padding-top: clamp(24px, 3.4vw, 44px); padding-bottom: clamp(40px, 
     gap: 4px;
     padding: 5px calc(8px + var(--safe-right)) 5px calc(8px + var(--safe-left));
   }
-  .topbar nav, .topbar-actions { flex: 1; min-width: 0; gap: 2px; }
-  .topbar nav { padding: 0; border: 0; }
-  .topbar-actions:not(:has(.new-list)) { flex: .5; }
-  .topbar nav button, .topbar-actions .new-list, .topbar-actions > .appearance-trigger {
+  .topbar nav { flex: 2; min-width: 0; gap: 2px; padding: 0; border: 0; }
+  .topbar nav button, .topbar .new-list {
     flex: 1;
     flex-direction: column;
     gap: 3px;

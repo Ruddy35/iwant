@@ -1,6 +1,6 @@
 <script lang="ts">
   type IconName = 'plus' | 'close' | 'share' | 'copy' | 'gift' | 'lists' | 'link'
-    | 'edit' | 'check' | 'chevron' | 'grid' | 'send' | 'palette';
+    | 'edit' | 'check' | 'chevron' | 'grid' | 'send';
 
   let { name, size = 20 }: { name: IconName; size?: number } = $props();
 </script>
@@ -30,9 +30,6 @@
   {:else if name === 'grid'}
     <rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" />
     <rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" />
-  {:else if name === 'palette'}
-    <path d="M12 3a9 9 0 0 0 0 18h1a1.7 1.7 0 0 0 1.3-2.8 1.6 1.6 0 0 1 1.2-2.7H17a4 4 0 0 0 4-4C21 6.8 17 3 12 3Z" />
-    <circle cx="8" cy="10" r=".5" /><circle cx="12" cy="7" r=".5" /><circle cx="16" cy="9" r=".5" />
   {:else if name === 'send'}
     <path d="m3 10 18-7-4.5 18-5-5-3 3v-5L18 6 8.5 12 3 10Z" />
   {/if}

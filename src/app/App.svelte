@@ -2,7 +2,6 @@
   import './shell.css';
   import { onMount, tick } from 'svelte';
   import Icon from '../shared/Icon.svelte';
-  import AppearanceControl from '../features/appearance/AppearanceControl.svelte';
   import ListsView from '../features/wishlists/ListsView.svelte';
   import WishlistView from '../features/wishlists/WishlistView.svelte';
   import { createHistory } from '../features/history/history.svelte.ts';
@@ -33,8 +32,6 @@
   let Editor = $state<EditorComponent>();
   let editor = $state<ReturnType<EditorComponent>>();
   let Timeline = $state<typeof import('../features/history/Timeline.svelte').default>();
-  let appearance = $state<ReturnType<typeof AppearanceControl>>();
-  let appearanceOpen = $state(false);
   let modalRequest = 0;
   const listHistory = createHistory();
 
@@ -142,8 +139,7 @@
 
   onMount(() => {
     const back = () => {
-      if (appearanceOpen) appearance?.dismiss();
-      else if (modal) editor?.dismiss();
+      if (modal) editor?.dismiss();
       else if (view !== 'list') navigate(activeId);
       else navigate(activeId, 'lists');
     };
@@ -166,7 +162,7 @@
 
   $effect(() => {
     if (!backButton) return;
-    if (appearanceOpen || modal || view !== 'list' || (list && !list.demo && !list.editable)) backButton.show();
+    if (modal || view !== 'list' || (list && !list.demo && !list.editable)) backButton.show();
     else backButton.hide();
   });
 
@@ -225,14 +221,11 @@
         <Icon name="lists" size={18} /> Мои списки
       </button>
     </nav>
-    <div class="topbar-actions">
-      {#if view === 'lists' || list?.editable || list?.demo || !list}
-        <button class="button outline new-list" aria-label="Новый список" title="Новый список" disabled={loading} onclick={() => openModal('list')}>
-          <Icon name="plus" size={18} /><span>Новый список</span>
-        </button>
-      {/if}
-      <AppearanceControl bind:this={appearance} bind:open={appearanceOpen} />
-    </div>
+    {#if view === 'lists' || list?.editable || list?.demo || !list}
+      <button class="button outline new-list" aria-label="Новый список" title="Новый список" disabled={loading} onclick={() => openModal('list')}>
+        <Icon name="plus" size={18} /><span>Новый список</span>
+      </button>
+    {/if}
   </div>
 </header>
 

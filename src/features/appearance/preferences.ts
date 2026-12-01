@@ -1,12 +1,6 @@
 import { telegramInitData } from '../../platform/telegram.ts';
 
-export const palettes = [
-  { id: 'paper', label: 'Бумага' },
-  { id: 'rose', label: 'Роза' },
-  { id: 'blue', label: 'Индиго' },
-] as const;
-
-export type Tone = typeof palettes[number]['id'];
+type Tone = 'paper' | 'rose' | 'blue';
 
 function storageKey() {
   try {
@@ -17,8 +11,8 @@ function storageKey() {
   return 'iwant:palette';
 }
 
-export function isTone(value: unknown): value is Tone {
-  return palettes.some(palette => palette.id === value);
+function isTone(value: unknown): value is Tone {
+  return value === 'paper' || value === 'rose' || value === 'blue';
 }
 
 export function readTone(): Tone {
@@ -37,9 +31,4 @@ export function applyTone(tone: Tone) {
   const color = getComputedStyle(root).getPropertyValue('--canvas').trim();
   if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
   window.dispatchEvent(new Event('iwant:appearancechange'));
-}
-
-export function saveTone(tone: Tone) {
-  try { localStorage.setItem(storageKey(), tone); } catch {}
-  applyTone(tone);
 }
