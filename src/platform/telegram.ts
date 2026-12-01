@@ -12,7 +12,7 @@ interface TelegramEndpointError extends Error {
 
 interface TelegramWebApp {
   initData: string;
-  initDataUnsafe?: { start_param?: string };
+  initDataUnsafe?: { start_param?: string; user?: { allows_write_to_pm?: boolean } };
   platform?: string;
   colorScheme?: 'light' | 'dark';
   isFullscreen?: boolean;
@@ -29,6 +29,7 @@ interface TelegramWebApp {
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
   requestFullscreen?(): void;
+  requestWriteAccess?(): void;
   exitFullscreen?(): void;
   openLink?(url: string): void;
   openTelegramLink?(url: string): void;
@@ -80,6 +81,20 @@ const sdk = loadSdk();
 
 export function getTelegramSdk() {
   return sdk;
+}
+
+let writeAccessRequested = false;
+
+export function requestBotWriteAccess() {
+  if (!inTelegram || writeAccessRequested || telegram?.initDataUnsafe?.user?.allows_write_to_pm) return;
+  if (!telegram?.isVersionAtLeast?.('6.9') || !telegram.requestWriteAccess) return;
+
+  writeAccessRequested = true;
+  try {
+    telegram.requestWriteAccess();
+  } catch {
+    // Some clients reject a native dialog while another one is open.
+  }
 }
 
 export function initTelegram(onReady: (backButton: TelegramBackButton | undefined) => void) {
