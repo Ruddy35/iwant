@@ -26,6 +26,9 @@
   let dialog = $state<HTMLDialogElement | null>(null);
   let editing = $state<ModalItem | null>(null);
   let form = $state<EditorForm>({});
+  let order = $state.raw<Wish[]>([]);
+  let originalIds = $state.raw<string[]>([]);
+  const orderChanged = $derived(order.some((wish, index) => wish.id !== originalIds[index]));
   let formError = $state('');
   let saving = $state(false);
   let imageBusy = $state(false);
@@ -50,8 +53,17 @@
     };
   });
 
+  function resetOrder(source: Wishlist) {
+    order = source.wishes;
+    originalIds = source.wishes.map(wish => wish.id);
+  }
+
   export async function open(type: ModalType, item: ModalItem | null = null) {
     if (saving || imageBusy) return;
+    if (type === 'order') {
+      if (!item || !('wishes' in item) || !item.editable) return;
+      resetOrder(item);
+    }
     editing = item;
     form = item ? { title: item.title, note: item.note } : {};
     if (item && 'price' in item) {
@@ -76,6 +88,7 @@
     const type = modal;
     const item = editing;
     const wish = item && 'price' in item ? item : null;
+    if (type === 'order' && (!active?.editable || active.id !== item?.id || !orderChanged)) return;
     saving = true;
     formError = '';
     try {
@@ -83,6 +96,10 @@
         const path = item ? `/lists/${item.id}` : '/lists';
         onShowList(await api<Wishlist>(path, item ? 'PATCH' : 'POST', form));
         notify(item ? 'Список обновлён' : 'Список создан');
+      } else if (type === 'order' && active) {
+        const body = { wishIds: order.map(wish => wish.id), ifMatch: originalIds };
+        onShowList(await api<Wishlist>(`/lists/${active.id}/order`, 'PUT', body));
+        notify('Порядок подарков сохранён');
       } else if (type === 'wish' && active) {
         const path = `/lists/${active.id}/wishes${wish ? `/${wish.id}` : ''}`;
         const body = wish ? { ...form, ifMatch: wish } : form;
@@ -104,9 +121,16 @@
       haptic();
     } catch (error) {
       formError = error instanceof Error ? error.message : 'Не удалось сохранить изменения.';
-      if (active && (type === 'reserve' || type === 'wish' && error instanceof ApiError && error.status === 409)) {
+      const conflict = error instanceof ApiError && error.status === 409;
+      if (active && (type === 'reserve' || (type === 'wish' || type === 'order') && conflict)) {
         const fresh = await api<Wishlist>(`/lists/${active.id}?record=0`).catch(() => null);
         if (fresh) list = fresh;
+        if (type === 'order') {
+          if (fresh) resetOrder(fresh);
+          formError = fresh
+            ? 'Список изменился. Проверь новый порядок и повтори перестановку.'
+            : 'Список изменился. Проверь соединение и попробуй сохранить ещё раз.';
+        }
       }
     } finally {
       saving = false;
@@ -135,7 +159,7 @@
   }
 </script>
 
-<ActionDialog bind:dialog bind:form bind:imageBusy {modal} {editing} {formError} {saving} {shareLink} {notice}
+<ActionDialog bind:dialog bind:order {orderChanged} bind:form bind:imageBusy {modal} {editing} {formError} {saving} {shareLink} {notice}
   listTitle={list?.title || ''} {today} onDismiss={dismiss} onClose={() => modal = ''} onSave={save} onOpen={open}
   onCopyLink={copyLink} onSendLink={sendLink} {onOutbound}
   editable={Boolean(list?.editable)} demo={Boolean(list?.demo)} />

@@ -2,6 +2,7 @@
   import './dialog.css';
   import Icon from '../../shared/Icon.svelte';
   import WishPhoto from '../wishlists/WishPhoto.svelte';
+  import WishOrder from './WishOrder.svelte';
   import PreviewEditor from './PreviewEditor.svelte';
   import { formatDate } from '../../shared/format.ts';
 
@@ -11,6 +12,8 @@
     dialog: HTMLDialogElement | null;
     modal: ModalType | '';
     editing: Wishlist | Wish | null;
+    order: Wish[];
+    orderChanged: boolean;
     form: EditorForm;
     formError: string;
     saving: boolean;
@@ -31,7 +34,7 @@
   }
 
   let {
-    dialog = $bindable(null), modal, editing, form = $bindable(), formError, saving,
+    dialog = $bindable(null), modal, editing, order = $bindable(), orderChanged, form = $bindable(), formError, saving,
     imageBusy = $bindable(false), shareLink, listTitle, notice, today, onDismiss, onClose, onSave, onOpen, onCopyLink,
     onSendLink, onOutbound, editable, demo,
   }: Props = $props();
@@ -62,6 +65,7 @@
     switch (modal) {
       case 'list': return editing ? 'Редактировать список' : 'Новый список';
       case 'wish': return editing ? 'Редактировать желание' : 'Новое желание';
+      case 'order': return 'Порядок подарков';
       case 'share': return 'Поделиться списком';
       case 'details': return editing?.title;
       case 'reserve': return cancelling ? 'Снять бронь?' : 'Забронировать подарок';
@@ -72,12 +76,12 @@
   });
 </script>
 
-<dialog class="action-dialog" class:editor-screen={isEditor || modal === 'details'} bind:this={dialog} aria-labelledby="dialog-title"
+<dialog class="action-dialog" class:editor-screen={isEditor || modal === 'order' || modal === 'details'} bind:this={dialog} aria-labelledby="dialog-title"
   onclose={() => { imageBusy = false; onClose(); }} oncancel={(event) => { if (saving || imageBusy) event.preventDefault(); }}>
   <header class="dialog-head" class:details-head={modal === 'details'}>
     {#if modal !== 'details'}
       <div>
-        {#if isEditor}
+        {#if isEditor || modal === 'order'}
           <p class="dialog-eyebrow">{modal === 'list' && !editing ? 'Мои списки' : listTitle}</p>
         {/if}
         <h2 id="dialog-title">{title}</h2>
@@ -144,6 +148,8 @@
           {#if editing}
             <button class="text-button destructive delete-item" type="button" onclick={() => onOpen(modal === 'list' ? 'deleteList' : 'deleteWish', editing)} disabled={saving || imageBusy}>Удалить</button>
           {/if}
+        {:else if modal === 'order'}
+          <WishOrder bind:wishes={order} />
         {:else if modal === 'reserve' && wish}
           <p class="confirm-copy">{cancelling ? '«' + wish.title + '» снова станет свободным, и его сможет выбрать другой гость.' : '«' + wish.title + '» станет занятым. Другие гости не увидят, кто его выбрал.'}</p>
           {#if !cancelling}
@@ -156,7 +162,7 @@
       </fieldset>
       <div class="form-footer">
         {#if formError}<p class="form-error" role="alert">{formError}</p>{/if}
-        <div class="dialog-actions" class:sheet-actions={!isEditor}>
+        <div class="dialog-actions" class:sheet-actions={!isEditor && modal !== 'order'}>
           {#if deleting || cancelling}
             <button type="submit" class="button danger" disabled={saving}>{cancelling ? 'Снять бронь' : 'Удалить'}</button>
             <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
@@ -164,7 +170,10 @@
             <button type="submit" class="button primary" disabled={saving}>{saving ? 'Бронируем…' : 'Забронировать'}</button>
             <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
           {:else}
-            <button class="button primary save" type="submit" disabled={saving || imageBusy}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
+            {#if modal === 'order'}
+              <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
+            {/if}
+            <button class="button primary save" type="submit" disabled={saving || imageBusy || modal === 'order' && !orderChanged}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
           {/if}
         </div>
       </div>

@@ -36,7 +36,7 @@ export interface HomeResponse {
   selected?: Wishlist;
 }
 
-export type ModalType = 'list' | 'wish' | 'reserve' | 'details' | 'share' | 'deleteList' | 'deleteWish';
+export type ModalType = 'list' | 'order' | 'wish' | 'reserve' | 'details' | 'share' | 'deleteList' | 'deleteWish';
 export type WishFilter = 'all' | 'free' | 'reserved';
 export type EditorForm = Partial<Pick<Wish, 'title' | 'note' | 'price' | 'url' | 'image' | 'date'>>;
 

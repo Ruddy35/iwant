@@ -18,11 +18,11 @@
 .list-actions { display: flex; gap: 6px; max-width: 100%; flex-wrap: wrap; align-items: center; }
 .list-actions .button { min-height: 44px; padding-inline: 10px; font-size: 14px; }
 .list-actions .share-list { border-color: var(--accent); color: var(--accent); }
-.list-actions :is(.edit-list, .history-button) {
+.list-actions :is(.edit-list, .order-list, .history-button) {
   color: var(--muted); background: transparent; text-decoration: underline;
   text-decoration-color: var(--line-strong, var(--line)); text-underline-offset: 4px;
 }
-.list-actions :is(.edit-list, .history-button):hover { color: var(--accent); }
+.list-actions :is(.edit-list, .order-list, .history-button):hover { color: var(--accent); }
 .demo-notice { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: var(--r-btn); padding: 12px 14px; background: var(--surface); font-size: 13px; }
 .demo-notice svg { flex: none; margin-top: 1px; color: var(--accent); }
 .showcase .filters { display: flex; gap: clamp(12px, 4vw, 22px); border-bottom: 1px solid var(--line); }
@@ -46,6 +46,7 @@
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-self: stretch;
   gap: 0; border: 1.5px solid var(--line); background: var(--surface);
 }
+:root[data-design='brut'] .list-actions.has-order { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 :root[data-design='brut'] .list-actions .button {
   background: var(--surface); color: var(--text); border-color: var(--line); border-radius: 0; text-decoration: none;
 }
@@ -63,6 +64,12 @@
 :root[data-design='brut'] .showcase-grid { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 0 16px; }
 @media (min-width: 900px) {
   :root[data-design='brut'] .showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 539px) {
+  .list-actions.has-order { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: stretch; }
+  :root[data-design='brut'] .list-actions.has-order { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-design='brut'] .list-actions.has-order .button:nth-child(3) { border-inline-start: 0; }
+  :root[data-design='brut'] .list-actions.has-order .button:nth-child(n+3) { border-top: var(--bw) solid var(--line); }
 }
 @media (max-width: 359px) {
   .list-title { font-size: 36px; }
