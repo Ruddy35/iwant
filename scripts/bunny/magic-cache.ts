@@ -12,7 +12,8 @@ export interface Endpoint {
 
 export const endpointRequest = {
   displayName: 'api',
-  cdn: {isSslEnabled: false, portMappings: [{containerPort: 8080, protocols: ['tcp']}]},
+  // Protocol selection and exposed ports are only accepted for Anycast mappings.
+  cdn: {isSslEnabled: false, portMappings: [{containerPort: 8080}]},
 };
 
 const cacheSettings = {

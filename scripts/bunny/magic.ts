@@ -1,4 +1,5 @@
 import {createHmac} from 'node:crypto';
+import {STATUS_CODES} from 'node:http';
 import {isDeepStrictEqual} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 import {ensureDatabase, inspectDatabase, issueDatabaseToken} from './database.ts';
@@ -37,6 +38,46 @@ export interface MagicInspection {
   };
 }
 
+// ErrorDetails.errors[].message and ASP.NET validation messages can echo submitted secrets.
+const validationFields = [
+  'name', 'runtimeType', 'rollingUpdateFailurePolicy', 'autoScaling', 'min', 'max', 'regionSettings',
+  'allowedRegionIds', 'requiredRegionIds', 'maxAllowedRegions', 'containerTemplates', 'imageName',
+  'imageNamespace', 'imageTag', 'imageDigest', 'imageRegistryId', 'environmentVariables', 'value',
+  'endpoints', 'displayName', 'cdn', 'isSslEnabled', 'portMappings', 'containerPort', 'exposedPort',
+  'protocols', 'probes', 'readiness', 'httpGet', 'request', 'portNumber', 'path', 'response', 'expectedStatusCode',
+];
+const validationCodes = ['invalidInput', 'validationFailed', 'validationError', 'required', 'notFound', 'outOfRange', 'invalidFormat'];
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+async function validationDetails(res: Response) {
+  const problem: unknown = await res.json().catch(() => undefined);
+  if (!record(problem)) return '';
+  const labels = new Set<string>();
+  function addField(field: unknown) {
+    if (typeof field !== 'string') return;
+    const last = field.replace(/\[\d+\]/g, '').split(/[./]/).pop()?.toLowerCase();
+    const known = validationFields.find(key => key.toLowerCase() === last);
+    if (known) labels.add(known);
+  }
+  function addCode(code: unknown) {
+    if (typeof code !== 'string') return;
+    const normalized = code.toLowerCase().replace(/[_-]/g, '');
+    const known = validationCodes.find(key => key.toLowerCase() === normalized);
+    if (known) labels.add(known);
+  }
+  addCode(problem.code ?? problem.ErrorKey);
+  if (Array.isArray(problem.errors)) {
+    for (const error of problem.errors.filter(record)) {
+      addField(error.field);
+      addCode(error.code);
+    }
+  } else if (record(problem.errors)) Object.keys(problem.errors).forEach(addField);
+  return labels.size ? ` (${[...labels].join(', ')})` : '';
+}
+
 function account(config: MagicConfig): AccountRequest {
   return async <T>(path: string, method = 'GET', body?: unknown) => {
     const res = await (config.fetch ?? fetch)(`https://api.bunny.net${path}`, {
@@ -45,7 +86,11 @@ function account(config: MagicConfig): AccountRequest {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     // A validation response can echo submitted environment variables or account secrets.
-    if (!res.ok) throw new Error(`Bunny ${method} ${path.split('?')[0]} returned HTTP ${res.status} ${res.statusText}`.trim());
+    if (!res.ok) {
+      const details = (res.status === 400 || res.status === 422) ? await validationDetails(res) : '';
+      const status = [res.status, STATUS_CODES[res.status]].filter(Boolean).join(' ');
+      throw new Error(`Bunny ${method} ${path.split('?')[0]} returned HTTP ${status}${details}`);
+    }
     const data = await res.text();
     try {return (data ? JSON.parse(data) : undefined) as T;}
     catch {throw new Error(`Bunny ${method} ${path.split('?')[0]} returned invalid JSON`);}
