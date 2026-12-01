@@ -145,11 +145,16 @@ async function findApp(request: AccountRequest, config: MagicConfig) {
 
 function getContainer(app: Application, config: MagicConfig, image: Image) {
   const [container] = app.containerTemplates;
-  if (app.containerTemplates.length !== 1 || container.name !== 'api') throw new Error('Selected Magic app must have a single container named api');
+  if (app.containerTemplates.length !== 1) throw new Error('Selected Magic app must have a single container');
   const owner = container.environmentVariables.find(v => v.name === 'IWANT_DEPLOYMENT_OWNER');
   const sameRepo = container.imageNamespace === image.imageNamespace && container.imageName === image.imageName &&
     container.imageRegistryId === image.imageRegistryId;
-  if (owner ? owner.value !== config.appName : !(config.appId && sameRepo)) {
+  if (container.name !== 'api') {
+    // Quick Deploy can name its container after the app. Require both an explicit owner and the expected repository.
+    if (app.name !== config.appName || container.name !== app.name || owner?.value !== config.appName || !sameRepo) {
+      throw new Error('Cannot adopt Quick Deploy container. Verify the app and container names, deployment owner and image repository.');
+    }
+  } else if (owner ? owner.value !== config.appName : !(config.appId && sameRepo)) {
     throw new Error('Existing Magic application belongs to another deployment. Verify the selected name and ID.');
   }
   return container;
@@ -216,6 +221,8 @@ function environment(config: MagicConfig, container: Container | undefined, db: 
   return fields;
 }
 
+function needsDeployment(status: string) {return status === 'inactive' || status === 'failing';}
+
 async function resolveMagic(config: MagicConfig, release: MagicRelease) {
   const request = account(config);
   const image = imageSpec(config, release);
@@ -228,7 +235,7 @@ async function resolveMagic(config: MagicConfig, release: MagicRelease) {
   const changes: Change[] = [];
   if (db.id === null) changes.push({resource: 'Bunny Database', field: 'create', to: db.create});
   if (!app) changes.push({resource: 'Magic app', field: 'create', to: {name: config.appName, region: config.region, replicas: 1}});
-  if (app?.status === 'inactive') changes.push({resource: 'Magic app', field: 'status', from: 'inactive', to: 'active'});
+  if (app && needsDeployment(app.status)) changes.push({resource: 'Magic app', field: 'status', from: app.status, to: 'active'});
   const updateImage = !container || Object.entries(image).some(([key, val]) => container[key as keyof Image] !== val);
   if (updateImage) changes.push({resource: 'Magic container', field: 'image', ...container && {from: container.imageDigest}, to: release.image});
   for (const v of fields.filter(v => v.action !== 'keep')) {
@@ -327,7 +334,13 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
       await request(path, 'PATCH', {...live.updateImage && image, ...updateEnvironment && {environmentVariables: variables}});
     }
     if (!live.endpoint) await request(`${path}/endpoints`, 'POST', endpointRequest);
-    if (live.app?.status === 'inactive') await request(`${appPath(appId)}/deploy`, 'POST');
+    if (live.app && needsDeployment(live.app.status)) {
+      const latest = await readApp(request, appId);
+      if (needsDeployment(latest.status)) {
+        if (getContainer(latest, config, image).id !== container.id) throw new Error('Container changed during apply. Generate a new plan.');
+        await request(`${appPath(appId)}/deploy`, 'POST');
+      }
+    }
   }
   const id = appId;
   const endpoint = await waitFor('Magic API endpoint assignment', async () => {
