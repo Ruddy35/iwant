@@ -22,7 +22,7 @@ function fixture() {
     db: null as typeof db | null,
     app: null as {id: string; name: string; containerTemplates: Template[]; status: string} | null,
     zone: {MagicContainersAppId: 'app-1', MagicContainersEndpointId: 'ep-1',
-      CacheControlMaxAgeOverride: -1, CacheControlPublicMaxAgeOverride: -1, EdgeRules: null as unknown[] | null,
+      CacheControlMaxAgeOverride: -1, CacheControlPublicMaxAgeOverride: -1, EdgeRules: null as Record<string, unknown>[] | null,
       CacheErrorResponses: false, IgnoreQueryStrings: true, EnableRequestCoalescing: true, UseStaleWhileOffline: false, UseStaleWhileUpdating: false, BlockPostRequests: false},
   };
   const config: MagicConfig = {
@@ -41,7 +41,10 @@ function fixture() {
       assert.equal(headers.has('AccessKey'), false);
       assert.equal(path, '/healthz');
       assert.equal(state.zone.CacheControlMaxAgeOverride, 0);
-      return Response.json({ok: true, version: release.version, commit: release.commit}, {headers: {'Cache-Control': 'no-store'}});
+      const header = state.zone.EdgeRules?.find(r => r.Enabled && r.ActionType === 25)?.ActionParameter1;
+      return Response.json({ok: true, version: release.version, commit: release.commit}, {
+        headers: {'Cache-Control': typeof header === 'string' ? header : 'no-cache', 'CDN-Cache': 'BYPASS'},
+      });
     }
     assert.equal(init?.redirect, 'error');
     assert.equal(headers.get('AccessKey'), 'account-secret-value');
@@ -91,6 +94,13 @@ function fixture() {
     }
     if (path === '/pullzone/532' && method === 'GET') return result(state.zone);
     if (path === '/pullzone/532' && method === 'POST') {Object.assign(state.zone, body); return result();}
+    if (path === '/pullzone/532/edgerules/addOrUpdate' && method === 'POST') {
+      state.zone.EdgeRules ??= [];
+      const existing = state.zone.EdgeRules.find(r => r.Guid === body.Guid && body.Guid);
+      if (existing) Object.assign(existing, body);
+      else state.zone.EdgeRules.push({...body, Guid: 'magic-no-store'});
+      return result();
+    }
     if (path === '/pullzone/532/purgeCache' && method === 'POST') return result();
     throw new Error(`Unexpected ${method} ${path}`);
   };
@@ -137,6 +147,64 @@ test('Quick Deploy adopts an owned app-named container, pins its image and reuse
   assert.deepEqual(requests.filter(r => r.path.startsWith('/mc/') && r.method !== 'GET')
     .map(r => [r.method, r.path]), [['PATCH', '/mc/apps/app-1/containers/api-1']]);
   assert.deepEqual((await inspectMagic(config, release)).changes, []);
+});
+
+test('Magic plans the client cache header, creates it once and repairs drift by GUID', async () => {
+  const {config, state, requests, deploy} = quickDeployFixture();
+  const unrelated = {Description: 'operator SSL', Guid: 'operator', Enabled: true, ActionType: 0};
+  state.zone.EdgeRules = [unrelated];
+  const plan = await inspectMagic(config, release);
+  const change = plan.changes.find(c => c.field === 'IWant / Magic API no-store');
+  const desired = {
+    Description: 'IWant / Magic API no-store', Enabled: true, ActionType: 25, ActionParameter1: 'private, no-store, max-age=0',
+    TriggerMatchingType: 0, Triggers: [{Type: 0, PatternMatchingType: 0, PatternMatches: ['*://*/*']}], ExtraActions: [],
+  };
+  assert.deepEqual(change, {resource: 'Magic endpoint edge rule', field: desired.Description, from: null, to: desired});
+  assert.ok(requests.every(r => r.method === 'GET'));
+  await applyMagic(config, release, JSON.parse(JSON.stringify(plan)));
+  const managed = state.zone.EdgeRules[1];
+  assert.deepEqual(managed, {...desired, Guid: 'magic-no-store'});
+  Object.assign(managed, {ActionParameter1: 'operator-secret-value', OrderIndex: 2});
+  const repair = await inspectMagic(config, release);
+  assert.equal(repair.changes.length, 1);
+  assert.doesNotMatch(JSON.stringify(repair), /operator-secret-value/);
+  requests.length = 0;
+  await applyMagic(config, release, JSON.parse(JSON.stringify(repair)));
+  assert.deepEqual(requests.filter(r => r.method !== 'GET').map(r => r.path), ['/pullzone/532/edgerules/addOrUpdate', '/pullzone/532/purgeCache']);
+  assert.deepEqual(state.zone.EdgeRules, [unrelated, {...desired, Guid: 'magic-no-store', OrderIndex: 2}]);
+
+  // The dashboard includes a list position and empty optional fields in its response.
+  Object.assign(managed, {
+    OrderIndex: 2, ExtraActions: null, ActionParameter2: '', ActionParameter3: null, TriggerMatchingType: 1,
+    Triggers: [{Type: 0, PatternMatchingType: 1, PatternMatches: ['*://*/*'], Parameter1: null}],
+  });
+  requests.length = 0;
+  await deploy();
+  assert.ok(requests.every(r => r.method === 'GET'));
+});
+
+test('ambiguous and conflicting Magic edge rules stop the plan before any write', async () => {
+  const {config, state, requests, deploy} = fixture();
+  await deploy();
+  requests.length = 0;
+  const [rule] = state.zone.EdgeRules!;
+  state.zone.EdgeRules = [rule, {...rule, Guid: 'duplicate'}];
+  await assert.rejects(inspectMagic(config, release), /Ambiguous managed/);
+  state.zone.EdgeRules = [{...rule, Guid: null}];
+  await assert.rejects(inspectMagic(config, release), /Ambiguous managed/);
+  state.zone.EdgeRules = [{...rule, ReadOnly: true, Enabled: false}];
+  await assert.rejects(inspectMagic(config, release), /read-only/);
+  state.zone.EdgeRules = [rule, {Description: 'operator', Enabled: true, ActionType: 0, ExtraActions: [{ActionType: 'RemoveBrowserCacheResponseHeader'}]}];
+  await assert.rejects(inspectMagic(config, release), /override the uncached origin/);
+  assert.ok(requests.every(r => r.method === 'GET'));
+});
+
+test('Magic verifies the rule after Bunny accepts the request', async () => {
+  const {config, deploy} = quickDeployFixture();
+  const fetch = config.fetch!;
+  config.fetch = (url, init) => String(url).endsWith('/edgerules/addOrUpdate')
+    ? Promise.resolve(new Response()) : fetch(url, init);
+  await assert.rejects(deploy(), /did not confirm the API endpoint cache settings/);
 });
 
 test('explicit Quick Deploy recovery verifies the digest, restores ownership and preserves the registry', async t => {
