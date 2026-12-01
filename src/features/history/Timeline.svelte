@@ -67,8 +67,8 @@
           <li class="timeline-event">
             <span class="timeline-avatar" aria-hidden="true">{Array.from(event.actor)[0] || '?'}</span>
             <div>
-              <p><strong>{event.actor}</strong> · <span>{labels[event.type]}</span>{#if event.wishTitle} · {event.wishTitle}{/if}</p>
-              <p class="event-meta"><time datetime={new Date(event.at).toISOString()}>{formatTime(event.at)}</time>{#if event.date} · Дата подарка · <time datetime={event.date}>{formatDate(event.date)}</time>{:else if event.type === 'reserve'} · Без даты{/if}</p>
+              <p><strong>{event.actor}</strong> · <span>{labels[event.type]}</span>{event.wishTitle ? ' · ' + event.wishTitle : ''}</p>
+              <p class="event-meta"><time datetime={new Date(event.at).toISOString()}>{formatTime(event.at)}</time>{#if event.date}{' · Дата подарка · '}<time datetime={event.date}>{formatDate(event.date)}</time>{:else if event.type === 'reserve'}{' · Без даты'}{/if}</p>
             </div>
           </li>
         {/each}
