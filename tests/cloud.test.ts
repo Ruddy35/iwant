@@ -178,3 +178,54 @@ test('optional ifMatch rejects a concurrent edit to the same wish', async () => 
   await assert.rejects(call(owner, 'PATCH', wishPath, { title: 'Third', ifMatch: original }), status(409));
   await assert.rejects(call(owner, 'PATCH', wishPath, { title: 'Invalid', ifMatch: {} }), status(400));
 });
+
+test('owner reorders the latest wish records and concurrent order changes conflict', async () => {
+  const owner = 3400;
+  const guest = 3401;
+  const sample = await call(owner, 'POST', '/lists', { copyDemo: true, demoId: 'example' });
+  const path = '/lists/' + sample.id;
+  const ids = (list: Wishlist) => list.wishes.map(wish => wish.id);
+  const ifMatch = ids(sample);
+  const wishIds = [...ifMatch].reverse();
+  const order = (body: unknown) => call(owner, 'PUT', path + '/order', body);
+  const payload = { wishIds, ifMatch };
+
+  await assert.rejects(call(guest, 'PUT', path + '/order', payload), status(403));
+  await assert.rejects(call(owner, 'PUT', '/lists/example/order', payload), status(403));
+  await assert.rejects(order({ wishIds }), status(400));
+  await assert.rejects(order({ wishIds, ifMatch: [1] }), status(400));
+  await assert.rejects(order({ ifMatch, wishIds: [ifMatch[0], ifMatch[0]] }), status(400));
+  await assert.rejects(order({ ifMatch, wishIds: [...wishIds.slice(1), 'other-list-gift'] }), status(409));
+  await db.run(`UPDATE wishlist_lists SET wishes = json_set(wishes, '$[0].private', 'kept'),
+    revision = revision + 1 WHERE id = :id`, { ':id': sample.id });
+  const firstWish = path + '/wishes/' + ifMatch[0];
+  await Promise.all([
+    call(owner, 'PATCH', firstWish, { title: 'Новое название' }),
+    order(payload),
+    call(guest, 'PUT', firstWish + '/reserve', { date: '2111-12-31' }),
+  ]);
+  const retry = await order(payload);
+  assert.deepEqual(ids(retry), wishIds);
+  assert.equal(retry.wishes.at(-1)?.title, 'Новое название');
+  assert.equal(retry.wishes.at(-1)?.date, '2111-12-31');
+  const raw = await db.get<{ value: string }>(
+    "SELECT json_extract(wishes, '$[#-1].private') AS value FROM wishlist_lists WHERE id = :id", { ':id': sample.id },
+  );
+  assert.equal(raw?.value, 'kept');
+  const shared = await call(guest, 'GET', path + '?record=0');
+  assert.deepEqual(ids(shared), wishIds);
+  assert.ok(shared.wishes.at(-1)?.mine);
+  assert.deepEqual((await call<HistoryResponse>(owner, 'GET', path + '/history')).events.map(event => event.type), ['reserve']);
+
+  const race = await Promise.allSettled([ifMatch, [...wishIds.slice(1), wishIds[0]]].map(desired =>
+    order({ ifMatch: wishIds, wishIds: desired })));
+  assert.equal(race.filter(result => result.status === 'fulfilled').length, 1);
+  assert.ok(race.some(result => result.status === 'rejected' && status(409)(result.reason)));
+  const current = ids(await call(owner, 'GET', path));
+  const added = await call(owner, 'POST', path + '/wishes', { title: 'Ещё один' });
+  assert.deepEqual(ids(added).slice(1), current);
+  await assert.rejects(order(payload), status(409));
+  await call(owner, 'DELETE', firstWish);
+  await assert.rejects(order({ ifMatch: ids(added), wishIds: ids(added).reverse() }), status(409));
+  assert.deepEqual(ids(await call(owner, 'GET', path)), ids(added).filter(id => id !== ifMatch[0]));
+});

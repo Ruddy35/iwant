@@ -153,6 +153,61 @@ test('production SPA and Telegram integration in Chromium', async t => {
   });
 
 
+  await t.test('the owner can reorder gifts on mobile, recover from a conflict, and share that order', async () => {
+    const ownerContext = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+    const guestContext = await browser.newContext();
+    try {
+      const owner = await ownerContext.newPage();
+      const guest = await guestContext.newPage();
+      const created = await owner.request.post(origin + '/api/lists', { data: { title: 'Порядок вишлиста' } });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json() as Wishlist;
+      const apiList = `${origin}/api/lists/${id}`;
+      const listUrl = `${origin}/?list=${id}`;
+      const [first, second, third] = ['Книга', 'Лампа', 'Ваза'];
+      for (const title of [third, second, first]) {
+        assert.equal((await owner.request.post(`${apiList}/wishes`, { data: { title } })).status(), 200);
+      }
+      const original = (await (await owner.request.get(apiList)).json() as Wishlist).wishes.map(wish => wish.id);
+      await owner.goto(listUrl);
+      await button(owner, 'Порядок подарков').click();
+      const dialog = owner.getByRole('dialog', { name: 'Порядок подарков' });
+      await dialog.waitFor();
+      const titles = dialog.getByRole('list', { name: 'Подарки' }).locator('.gift-title');
+      const save = dialog.getByRole('button', { name: 'Сохранить', exact: true });
+      const moveThird = dialog.getByRole('button', { name: `Поднять «${third}»`, exact: true });
+      assert.deepEqual(await titles.allTextContents(), [first, second, third]);
+      assert.ok(await save.isDisabled());
+      await assertFits(owner);
+      await moveThird.click();
+      assert.deepEqual(await titles.allTextContents(), [first, third, second]);
+
+      const competingOrder = [original[1], original[0], original[2]];
+      const updated = await owner.request.put(`${apiList}/order`, { data: { wishIds: competingOrder, ifMatch: original } });
+      assert.equal(updated.status(), 200);
+      await save.click();
+      await dialog.getByRole('alert').filter({ hasText: 'Список изменился.' }).waitFor();
+      assert.deepEqual(await titles.allTextContents(), [second, first, third]);
+      assert.ok(await save.isDisabled());
+
+      await moveThird.click();
+      await moveThird.click();
+      assert.deepEqual(await titles.allTextContents(), [third, second, first]);
+      assert.ok(await moveThird.isDisabled());
+      await save.click();
+      await dialog.waitFor({ state: 'hidden' });
+
+      for (const page of [owner, guest]) {
+        await page.goto(listUrl);
+        await heading(page, 'Порядок вишлиста');
+        assert.deepEqual(await page.locator('.wish-card h2').allTextContents(), [third, second, first]);
+      }
+      assert.equal(await button(guest, 'Порядок подарков').count(), 0);
+    } finally {
+      await Promise.all([ownerContext.close(), guestContext.close()]);
+    }
+  });
+
   await t.test('renaming a long list sends a small update and preserves every gift', async () => {
     const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     try {

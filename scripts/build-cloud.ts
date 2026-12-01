@@ -47,6 +47,7 @@ for (const path of sources.keys()) {
 const sharedSources = {
   'lib/demo.js': 'src/features/wishlists/demo.ts',
   'lib/calendar.js': 'src/shared/calendar.ts',
+  'lib/wish-order.js': 'src/shared/wish-order.ts',
 };
 for (const [module, path] of Object.entries(sharedSources)) {
   if (sources.has(module)) sources.set(module, join(root, path));

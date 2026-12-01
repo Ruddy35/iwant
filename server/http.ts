@@ -50,12 +50,12 @@ export async function send(res: ServerResponse, data: unknown, status = 200) {
 
 export type JsonObject = Record<string, unknown>;
 
-export async function readJson(req: IncomingMessage, { optional = false } = {}): Promise<JsonObject> {
+export async function readJson(req: IncomingMessage, { optional = false, maxBytes = 16_384 } = {}): Promise<JsonObject> {
   const chunks: Buffer[] = [];
   let length = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>) {
     length += chunk.length;
-    if (length > 16_384) {
+    if (length > maxBytes) {
       req.resume();
       throw new HttpError(413, 'Слишком много данных.');
     }

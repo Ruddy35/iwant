@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { demo, demos, example, isDemoPhoto } from '../src/features/wishlists/demo.ts';
 import { earliestReservationDate } from '../src/shared/calendar.ts';
 import type { ActivityType, ListSummary, Wish, Wishlist } from '../src/shared/types.ts';
+import { needsReorder, readWishOrder } from '../src/shared/wish-order.ts';
 import { recordActivity } from './activity.ts';
 import type { UserIdentity } from './auth.ts';
 import { db, transaction } from './db.ts';
@@ -32,7 +33,7 @@ const selectListWishes = db.prepare(`
   SELECT id, title, note, price, url, image,
     reserved_by IS NOT NULL AS reserved, COALESCE(reserved_by = ?, 0) AS mine,
     CASE WHEN ? OR reserved_by = ? THEN reservation_date ELSE '' END AS date
-  FROM wishes WHERE list_id = ? ORDER BY created DESC, rowid DESC
+  FROM wishes WHERE list_id = ? ORDER BY sort_position ASC NULLS FIRST, created DESC, rowid DESC
 `);
 const hasSeed = db.prepare('SELECT 1 FROM seeded_examples WHERE owner = ?');
 const markSeed = db.prepare('INSERT OR IGNORE INTO seeded_examples (owner) VALUES (?)');
@@ -48,6 +49,7 @@ const updateWishRow = db.prepare(`
   UPDATE wishes SET title = ?, note = ?, price = ?, url = ?, image = ? WHERE id = ? AND list_id = ?
 `);
 const deleteWishRow = db.prepare('DELETE FROM wishes WHERE id = ? AND list_id = ?');
+const setWishPosition = db.prepare('UPDATE wishes SET sort_position = ? WHERE list_id = ? AND id = ?');
 const updateReservation = db.prepare('UPDATE wishes SET reserved_by = ?, reservation_date = ? WHERE id = ? AND list_id = ?');
 
 function field(input: unknown, limit: number, required = false) {
@@ -161,6 +163,18 @@ export function deleteList(id: string, user: UserIdentity) {
   ownList(id, user);
   deleteListRow.run(id);
   return { deleted: true };
+}
+
+export function reorderWishes(id: string, user: UserIdentity, input: JsonObject) {
+  return transaction(() => {
+    ownList(id, user);
+    const fail = (status: number, message: string): never => { throw new HttpError(status, message); };
+    const order = readWishOrder(input, fail);
+    const list = getList(id, user);
+    if (!needsReorder(list.wishes.map(wish => wish.id), order, fail)) return list;
+    order.wishIds.forEach((wishId, index) => setWishPosition.run(index, id, wishId));
+    return getList(id, user);
+  });
 }
 
 export async function addWish(listId: string, user: UserIdentity, input: JsonObject) {
