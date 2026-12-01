@@ -1,8 +1,11 @@
 import { cloudBuild, serverlessCall } from '../../platform/serverless.ts';
 import { api, bunnyBuild } from '../../platform/api.ts';
+import { ApiError } from '../../platform/api-error.ts';
 import { inTelegram, telegramInitData } from '../../platform/telegram.ts';
 
 export type Design = 'glam' | 'brut';
+const defaultDesign: Design = 'glam';
+type Appearance = { tone: unknown; status?: 'selected' | 'uncertain' | 'pending' | 'unavailable' };
 
 function isDesign(value: unknown): value is Design {
   return value === 'glam' || value === 'brut';
@@ -50,7 +53,7 @@ function cache(design: Design, pending: boolean) {
 }
 
 const saved = readCache();
-export const initialDesign = isDesign(preview) ? preview : saved.design ?? (remoteAccount ? null : 'glam');
+export const initialDesign = isDesign(preview) ? preview : saved.design ?? (remoteAccount ? null : defaultDesign);
 
 export function applyDesign(design: Design) {
   const root = document.documentElement;
@@ -80,6 +83,18 @@ export function chooseDesign(design: Design) {
   if (remoteAccount) void syncManual(design);
 }
 
+async function accountAppearance(signal: AbortSignal) {
+  if (!saved.design) {
+    try {
+      return await appearance<Appearance>({ action: 'resolve' }, signal);
+    } catch (error) {
+      // The previous v1 endpoint rejects unknown actions during a rolling deployment.
+      if (!(error instanceof ApiError && error.status === 405)) throw error;
+    }
+  }
+  return appearance<Appearance>({ action: 'get' }, signal);
+}
+
 export async function resolveDesign(): Promise<Design | null> {
   if (isDesign(preview) || !remoteAccount) return initialDesign;
   if (saved.design && saved.pending) {
@@ -87,14 +102,15 @@ export async function resolveDesign(): Promise<Design | null> {
     return saved.design;
   }
   try {
-    const result = await appearance<{ tone: unknown }>({ action: 'get' }, AbortSignal.timeout(8000));
+    const result = await accountAppearance(AbortSignal.timeout(8000));
     const design = fromTone(result?.tone);
     if (design) {
       cache(design, false);
       return design;
     }
+    if (!saved.design && result?.status === 'uncertain' && result.tone === null) return null;
   } catch {
-    // Offline accounts can continue with a cached design or make a local choice.
+    // A transient failure leaves the next launch free to retry.
   }
-  return saved.design;
+  return saved.design ?? defaultDesign;
 }
