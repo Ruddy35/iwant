@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { demo, demos, example } from '../src/demo.ts';
-import type { HomeResponse } from '../src/types.ts';
+import { demo, demos, example } from '../src/features/wishlists/demo.ts';
+import type { HomeResponse } from '../src/shared/types.ts';
 import { getActivity } from './activity.ts';
 import { botUsername, getUser, uuidPattern } from './auth.ts';
 import { HttpError, readJson, send } from './http.ts';

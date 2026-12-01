@@ -1,8 +1,8 @@
 # Хочу
 
-Telegram Mini App для вишлистов. Интерфейс на HTML, CSS, TypeScript и Svelte собирается Vite как клиентское SPA. Отдельный API на TypeScript запускается в Node.js и хранит данные в SQLite.
+Telegram Mini App для вишлистов. Клиентское SPA на Svelte, HTML, CSS и TypeScript собирается Vite. В Telegram клиент вызывает нативные Serverless endpoints. Встроенная SQLite хранит списки, брони, историю и фотографии.
 
-## Запуск
+## Локальный запуск
 
 Нужен Node.js 22.18 или новее.
 
@@ -12,26 +12,25 @@ npm run build
 npm start
 ```
 
-Открой http://localhost:4174. Для разработки запусти `npm run dev:api` и `npm run dev` в отдельных терминалах.
+Приложение доступно на http://localhost:4174. Для разработки запусти `npm run dev:api` и `npm run dev` в двух терминалах. `server/` — HTTP-адаптер для локальной разработки и проверок. Его настройки описаны в [образце .env](.env.example).
 
-## Telegram
+## Telegram Serverless
 
-1. Запусти приложение на хосте с HTTPS. База `DATABASE_PATH` и каталог `PREVIEW_PATH` должны находиться на постоянном диске. По умолчанию каталог превью создаётся рядом с базой.
-2. Скопируй `.env.example` в `.env` и укажи `TELEGRAM_BOT_TOKEN` и `TELEGRAM_BOT_USERNAME` без символа `@`.
-3. Укажи HTTPS-адрес в BotFather в настройках Main Mini App. Для запуска используй `https://t.me/<bot>?startapp&mode=compact`. На iOS и Android приложение запрашивает полноэкранный режим с Telegram API 8.0. Desktop и Web открываются в обычном окне Telegram.
+```sh
+npm run build:cloud
+```
 
-Для заранее заполненного списка укажи `SEED_TELEGRAM_USER_ID`. При первом подтверждённом запуске этот пользователь получит редактируемую копию примера из [src/demo.ts](src/demo.ts). Выдача однократная, даже если владелец удалит копию. Содержимое можно задать перед запуском.
+Команда создаёт статический сайт в `dist/`, включая `release.json`, и серверные модули в `tgcloud/`. Исходники серверных модулей остаются в `cloud/`. Для подтверждения личности клиента endpoints используют Telegram-контекст. Облачная сборка открывает личные списки из Telegram. [Документация Telegram](https://core.telegram.org/bots/serverless/)
 
-В браузере создание списка и гостевая бронь привязаны к сессии браузера. В Telegram владение и бронь привязаны к подтверждённому аккаунту.
+Порядок подключения бота, выпуска версии, миграции и отката описан в [инструкции релиза](docs/release.md). Выдача заранее заполненного списка и работа превью описаны в [руководстве по эксплуатации Telegram Serverless](docs/telegram-serverless.md).
 
-## Модули
+## Структура
 
-- `src/WishlistView.svelte` и `src/ListsView.svelte` показывают список и каталог.
-- `src/ActionDialog.svelte` и `src/PreviewEditor.svelte` отвечают за редактирование, фото и бронь с необязательной датой.
-- `server/lists.ts` хранит списки и управляет бронью. `server/activity.ts` и `src/Timeline.svelte` дают владельцу историю открытий, просмотров, переходов и изменений брони.
-- `server/previews.ts` подбирает фото из Open Graph или Twitter Cards, сохраняет импортированные и загруженные файлы. При ошибке можно оставить карточку без фото, обновить подбор, вставить ссылку на своё фото или загрузить файл до 5 МБ. Принятое фото хранится локально.
-
-«На день рождения» — заполненный пример. «Моя обсессия» доступна в «Моих списках» как снимок исходного публичного списка без карточек. Фото примера с [Unsplash](https://unsplash.com/).
+- `src/app/` — запуск, навигация и восстановление после обновления.
+- `src/features/wishlists/`, `src/features/editor/`, `src/features/history/` — интерфейс и стили функций.
+- `src/platform/` — Telegram SDK и транспорт. `src/shared/` — общие компоненты и типы. `src/styles/` — базовые стили.
+- `cloud/` — endpoints Telegram, SQLite и серверная логика. `server/` — локальная разработка и тестирование.
+- `tests/` и `benchmarks/` — сценарии совместимости, браузерные проверки и замеры.
 
 ## Проверки
 
@@ -39,9 +38,11 @@ npm start
 npx playwright install chromium
 npm run check
 npm test
+npm run test:cloud
+npm run build
 npm run benchmark -- --output /tmp/wishlist-benchmark.json
 ```
 
-Для бенчмарка нужна свежая сборка `npm run build`. Тесты и замеры запускают API на отдельном локальном порту с временной базой. Для установленного Chromium можно задать `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+Тесты используют временные базы. Для уже установленного Chromium можно указать `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Цифры исходного MVP и сценарий измерений опубликованы в [BENCHMARKS.md](BENCHMARKS.md).
 
-[Результаты сравнения с предыдущей сборкой](BENCHMARKS.md).
+Код распространяется по [MIT](LICENSE). Manrope поставляется по [SIL OFL](public/fonts/manrope-OFL.txt), фотографии демо — по [лицензии Unsplash](https://unsplash.com/license).

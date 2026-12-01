@@ -1,5 +1,6 @@
 <script lang="ts">
   import './photo.css';
+  import { isPrivatePhoto, loadPrivatePhoto } from '../../platform/private-photo.ts';
   import Icon from '../../shared/Icon.svelte';
 
   interface Props {
@@ -20,7 +21,12 @@
 <Icon name="gift" size={38} />
 {#if image && image !== failed}
   {#key image}
-    <img src={image} {srcset} sizes={srcset ? sizes : undefined} alt="" {loading} fetchpriority={priority}
+    {#if isPrivatePhoto(image)}
+      <img hidden use:loadPrivatePhoto={{ path: image, eager: loading === 'eager' }} alt="" decoding="async"
+        onerror={() => failed = image || ''} />
+    {:else}
+      <img src={image} {srcset} sizes={srcset ? sizes : undefined} alt="" {loading} fetchpriority={priority}
       decoding="async" referrerpolicy="no-referrer" onerror={() => failed = image || ''} />
+    {/if}
   {/key}
 {/if}

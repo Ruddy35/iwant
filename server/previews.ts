@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { get as httpsGet } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { dirname, resolve } from 'node:path';
-import type { LinkPreview } from '../src/types.ts';
+import type { LinkPreview } from '../src/shared/types.ts';
 import { HttpError, matchesEtag } from './http.ts';
 
 const previewDirectory = resolve(process.env.PREVIEW_PATH || resolve(dirname(process.env.DATABASE_PATH || 'data/wishlist.sqlite'), 'previews'));

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ActivityActor, ActivityEvent, ActivityType, HistoryResponse, Wish } from '../src/types.ts';
+import type { ActivityActor, ActivityEvent, ActivityType, HistoryResponse, Wish } from '../src/shared/types.ts';
 import type { UserIdentity } from './auth.ts';
 import { db } from './db.ts';
 

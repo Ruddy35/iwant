@@ -5,6 +5,11 @@ interface TelegramBackButton {
   hide(): void;
 }
 
+interface TelegramEndpointError extends Error {
+  status?: number;
+  parameters?: { status?: number };
+}
+
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { start_param?: string };
@@ -13,6 +18,9 @@ interface TelegramWebApp {
   isFullscreen?: boolean;
   BackButton?: TelegramBackButton;
   HapticFeedback?: { selectionChanged(): void };
+  Serverless?: {
+    call(name: string, input: object, callback: (error: TelegramEndpointError | null, result: unknown) => void): void;
+  };
   ready(): void;
   expand(): void;
   onEvent(event: 'themeChanged' | 'fullscreenChanged', callback: () => void): void;
@@ -69,6 +77,10 @@ function loadSdk(): Promise<TelegramWebApp | undefined> {
 
 // Signed launch data powers the API immediately, while the SDK opens the native controls.
 const sdk = loadSdk();
+
+export function getTelegramSdk() {
+  return sdk;
+}
 
 export function initTelegram(onReady: (backButton: TelegramBackButton | undefined) => void) {
   let disposed = false;

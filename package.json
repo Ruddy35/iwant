@@ -1,7 +1,7 @@
 {
   "name": "wishlist-tg",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,19 +9,25 @@
     "preview": "vite preview",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "dev:api": "node --env-file-if-exists=.env --watch server/index.ts",
-    "check": "npm run check:client && npm run check:node",
+    "check": "npm run check:client && npm run check:node && npm run check:cloud",
     "check:client": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "check:node": "tsc --project tsconfig.node.json && tsc --project tsconfig.test.json",
     "test": "npm run test:api && npm run test:browser",
     "test:api": "node --test tests/api.test.ts",
-    "test:browser": "npm run build && node --test tests/browser.test.ts",
-    "benchmark": "node benchmarks/run.ts"
+    "test:browser": "npm run build && node --test --test-concurrency=1 tests/browser.test.ts tests/update.test.ts",
+    "benchmark": "node benchmarks/run.ts",
+    "build:cloud": "vite build --mode telegram && node scripts/build-cloud.ts",
+    "check:cloud": "tsc --project tsconfig.cloud.json",
+    "test:cloud": "npm run build:cloud && node --test --test-concurrency=1 tests/cloud*.test.ts",
+    "test:updates": "node --test tests/update*.test.ts",
+    "cloud:configure": "node scripts/configure-cloud.ts"
   },
   "dependencies": {
     "svelte": "^5.59.2"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@tgcloud/cli": "0.2.0",
     "@types/node": "^22.20.7",
     "playwright": "^1.65.1",
     "svelte-check": "^4.7.9",
@@ -30,5 +36,6 @@
   },
   "engines": {
     "node": ">=22.18.0"
-  }
+  },
+  "license": "MIT"
 }

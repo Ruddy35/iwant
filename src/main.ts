@@ -3,6 +3,8 @@ import { mount } from 'svelte';
 import './styles/base.css';
 import './styles/components.css';
 import App from './app/App.svelte';
+import { installReleaseRecovery } from './app/release-recovery.ts';
 
+installReleaseRecovery();
 const target = document.getElementById('app');
 if (target) mount(App, { target });

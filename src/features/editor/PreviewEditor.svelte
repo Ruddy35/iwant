@@ -149,7 +149,9 @@
   {#if (suggestedImage && suggestedImage !== form.image) || (suggestedTitle && suggestedTitle !== form.title)}
     <div class="preview-suggestion">
       {#if suggestedImage && suggestedImage !== form.image}
-        <img src={suggestedImage} alt="Фото из ссылки" width="48" height="48" referrerpolicy="no-referrer" />
+        <div class="wish-image candidate-thumbnail" aria-label="Фото из ссылки">
+          <WishPhoto image={suggestedImage} loading="eager" />
+        </div>
         <button type="button" class="text-button" onclick={() => applyImage(suggestedImage)} disabled={busy}>Применить фото</button>
       {/if}
       {#if suggestedTitle && suggestedTitle !== form.title}
@@ -172,6 +174,6 @@
   .upload-photo:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
   .upload-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; padding: 0; }
   .suggested-title { text-align: left; overflow-wrap: anywhere; }
-  .preview-suggestion img { border-radius: .4rem; object-fit: cover; }
+  .candidate-thumbnail { flex: 0 0 3rem; width: 3rem; height: 3rem; border-radius: .4rem; overflow: hidden; }
   .preview-status { font-size: .875rem; color: var(--muted, inherit); margin: 0; }
 </style>

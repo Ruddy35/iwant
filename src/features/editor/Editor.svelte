@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ApiError } from '../../platform/api-error.ts';
   import { tick } from 'svelte';
   import { api } from '../../platform/api.ts';
   import { haptic, inTelegram, telegram } from '../../platform/telegram.ts';
@@ -67,7 +68,8 @@
         notify(item ? 'Список обновлён' : 'Список создан');
       } else if (type === 'wish' && active) {
         const path = `/lists/${active.id}/wishes${wish ? `/${wish.id}` : ''}`;
-        onShowList(await api<Wishlist>(path, wish ? 'PATCH' : 'POST', form), true);
+        const body = wish ? { ...form, ifMatch: wish } : form;
+        onShowList(await api<Wishlist>(path, wish ? 'PATCH' : 'POST', body), true);
         notify(wish ? 'Желание обновлено' : 'Желание добавлено');
       } else if (type === 'deleteList' && active) {
         await api(`/lists/${active.id}`, 'DELETE');
@@ -85,7 +87,7 @@
       haptic();
     } catch (error) {
       formError = error instanceof Error ? error.message : 'Не удалось сохранить изменения.';
-      if (type === 'reserve' && active) {
+      if (active && (type === 'reserve' || type === 'wish' && error instanceof ApiError && error.status === 409)) {
         const fresh = await api<Wishlist>(`/lists/${active.id}?record=0`).catch(() => null);
         if (fresh) list = fresh;
       }

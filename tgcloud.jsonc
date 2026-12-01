@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  "static": {
+    "source": "dist",
+    "spa": false,
+    "immutable": ["/assets/*"],
+    "headers": [
+      { "path": "/*", "set": { "Referrer-Policy": "no-referrer" } },
+      { "path": "/", "set": { "Cache-Control": "no-store" } },
+      { "path": "/index.html", "set": { "Cache-Control": "no-store" } },
+      { "path": "/release.json", "set": { "Cache-Control": "no-store" } }
+    ]
+  }
+}

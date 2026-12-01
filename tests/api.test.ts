@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { HistoryResponse, HomeResponse, LinkPreview, Wishlist } from '../src/types.ts';
+import type { HistoryResponse, HomeResponse, LinkPreview, Wishlist } from '../src/shared/types.ts';
 import { createClient, futureDate, initData, seedTelegramId, startServer, testBotUsername } from './harness.ts';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X1sAAAAASUVORK5CYII=', 'base64');

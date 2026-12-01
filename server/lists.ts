@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { demo, demos, example } from '../src/demo.ts';
-import type { ActivityType, ListSummary, Wish, Wishlist } from '../src/types.ts';
+import { demo, demos, example } from '../src/features/wishlists/demo.ts';
+import type { ActivityType, ListSummary, Wish, Wishlist } from '../src/shared/types.ts';
 import { recordActivity } from './activity.ts';
 import type { UserIdentity } from './auth.ts';
 import { db, transaction } from './db.ts';

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import type { Page } from 'playwright';
-import type { Wishlist } from '../src/types.ts';
+import type { Wishlist } from '../src/shared/types.ts';
 import { launchChromium, mockTelegram } from './browser-harness.ts';
 import { futureDate, initData, seedTelegramId, startServer, testBotUsername } from './harness.ts';
 
