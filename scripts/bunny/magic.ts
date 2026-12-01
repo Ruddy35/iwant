@@ -42,10 +42,10 @@ export interface MagicInspection {
 // ErrorDetails.errors[].message and ASP.NET validation messages can echo submitted secrets.
 const validationFields = [
   'name', 'runtimeType', 'rollingUpdateFailurePolicy', 'autoScaling', 'min', 'max', 'regionSettings',
-  'allowedRegionIds', 'requiredRegionIds', 'maxAllowedRegions', 'containerTemplates', 'imageName',
+  'allowedRegionIds', 'requiredRegionIds', 'maxAllowedRegions', 'containerTemplates', 'image', 'imageName',
   'imageNamespace', 'imageTag', 'imageDigest', 'imageRegistryId', 'imagePullPolicy', 'environmentVariables', 'value',
   'endpoints', 'displayName', 'cdn', 'isSslEnabled', 'portMappings', 'containerPort', 'exposedPort',
-  'protocols', 'probes', 'readiness', 'httpGet', 'request', 'portNumber', 'path', 'response', 'expectedStatusCode',
+  'volumes', 'volumeMounts', 'protocols', 'probes', 'readiness', 'httpGet', 'request', 'portNumber', 'path', 'response', 'expectedStatusCode',
 ];
 const validationCodes = ['invalidInput', 'validationFailed', 'validationError', 'required', 'notFound', 'outOfRange', 'invalidFormat'];
 
@@ -88,17 +88,18 @@ function account(config: MagicConfig): AccountRequest {
     // A validation response can echo submitted environment variables or account secrets.
     if (!res.ok) {
       let details = '';
-      if (res.status === 400 || res.status === 422) {
-        const publicKey = method === 'POST' && path === '/mc/apps' && process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY;
-        if (publicKey) {
-          const raw = await readReportBody(res);
-          if (raw !== undefined) {
+      const validation = res.status === 400 || res.status === 422;
+      const publicKey = method === 'POST' && path === '/mc/apps' && process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY;
+      if (publicKey && (validation || res.status >= 500)) {
+        const raw = await readReportBody(res);
+        if (raw !== undefined) {
+          if (validation) {
             try {details = validationDetails(JSON.parse(raw));} catch { /* A provider error can be plain text. */ }
-            details += encryptReport(raw, publicKey, body, [config.apiKey, config.telegramBotToken, config.jevApiKey, config.databaseToken]);
           }
-        } else {
-          details = validationDetails(await res.json().catch(() => undefined));
+          details += encryptReport(raw, publicKey, body, [config.apiKey, config.telegramBotToken, config.jevApiKey, config.databaseToken]);
         }
+      } else if (validation) {
+        details = validationDetails(await res.json().catch(() => undefined));
       }
       const status = [res.status, STATUS_CODES[res.status]].filter(Boolean).join(' ');
       throw new Error(`Bunny ${method} ${path.split('?')[0]} returned HTTP ${status}${details}`);
@@ -301,8 +302,15 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
     const created = await request<{id: string}>('/mc/apps', 'POST', {
       name: config.appName, runtimeType: 'shared', rollingUpdateFailurePolicy: 'rollback', autoScaling: {min: 1, max: 1},
       regionSettings: {allowedRegionIds: [config.region], requiredRegionIds: [config.region], maxAllowedRegions: 1},
-      containerTemplates: [{name: 'api', ...image, imagePullPolicy: 'always', environmentVariables: variables, endpoints: [endpointRequest],
-        probes: {readiness: {httpGet: {request: {portNumber: 8080, path: '/healthz'}, response: {expectedStatusCode: 'ok'}}}}}],
+      volumes: [],
+      containerTemplates: [{
+        name: 'api', ...image, image: `ghcr.io/${image.imageNamespace}/${image.imageName}:${image.imageTag}@${image.imageDigest}`,
+        imagePullPolicy: 'always', environmentVariables: variables, endpoints: [endpointRequest], volumeMounts: [],
+        probes: {readiness: {
+          httpGet: {request: {portNumber: 8080, path: '/healthz'}},
+          initialDelaySeconds: null, periodSeconds: null, timeoutSeconds: null, failureThreshold: null, successThreshold: null,
+        }},
+      }],
     });
     if (!created.id) throw new Error('Bunny did not return the created application ID. Inspect again before retrying.');
     appId = created.id;
