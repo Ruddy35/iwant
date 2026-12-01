@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import type { BrowserContext } from 'playwright';
 import { launchChromium } from './browser-harness.ts';
-import { EndpointError } from './cloud-sdk.ts';
+import { db, EndpointError, jevFixture } from './cloud-sdk.ts';
 import { startServer } from './harness.ts';
 
 type Outcome = { result: unknown; error?: never } | { result?: never; error: { message: string; status: number } };
@@ -44,6 +44,8 @@ test('built Telegram SPA calls v1 SDK and user photos survive a different sessio
     await import(new URL('../tgcloud/endpoints/wishlist.js', import.meta.url).href);
   const { default: wishlistPreview }: typeof import('../cloud/endpoints/wishlistPreview.ts') =
     await import(new URL('../tgcloud/endpoints/wishlistPreview.js', import.meta.url).href);
+  const { default: wishlistAppearance }: typeof import('../cloud/endpoints/wishlistAppearance.ts') =
+    await import(new URL('../tgcloud/endpoints/wishlistAppearance.js', import.meta.url).href);
   const server = await startServer();
   t.after(server.close);
   const browser = await launchChromium();
@@ -55,8 +57,8 @@ test('built Telegram SPA calls v1 SDK and user photos survive a different sessio
     sdkCalls.push({ user, endpoint, data });
     const ctx = { initData: { user: { id: user, first_name: String(user) } } };
     try {
-      assert.ok(endpoint === 'wishlist' || endpoint === 'wishlistPreview');
-      const handler = endpoint === 'wishlist' ? wishlist : wishlistPreview;
+      assert.ok(['wishlist', 'wishlistPreview', 'wishlistAppearance'].includes(endpoint));
+      const handler = endpoint === 'wishlist' ? wishlist : endpoint === 'wishlistPreview' ? wishlistPreview : wishlistAppearance;
       return { result: await handler(data, ctx) };
     } catch (error) {
       if (error instanceof EndpointError) return { error: { message: error.message, status: Number(error.parameters.status) } };
@@ -72,7 +74,11 @@ test('built Telegram SPA calls v1 SDK and user photos survive a different sessio
   });
   await page.goto(server.origin);
   await page.getByRole('heading', { name: 'На день рождения', exact: true }).waitFor();
-  assert.deepEqual(sdkCalls[0].data, { v: 1, method: 'GET', path: '/home?include=list' });
+  assert.deepEqual(sdkCalls.find(call => call.endpoint === 'wishlist')?.data, { v: 1, method: 'GET', path: '/home?include=list' });
+  const picker = page.getByRole('dialog', { name: 'Выбери оформление' });
+  await picker.getByRole('button', { name: /Женщина/ }).click();
+  await picker.getByRole('button', { name: 'Готово' }).click();
+  await picker.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Новый список' }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Название').fill('Список Telegram');
@@ -92,11 +98,25 @@ test('built Telegram SPA calls v1 SDK and user photos survive a different sessio
   await page.getByRole('heading', { name: 'Наручные часы' }).waitFor();
   assert.deepEqual(requests, []);
 
+  await db.run("INSERT INTO wishlist_settings (name, value) VALUES ('jev_api_key', 'fixture')");
+  jevFixture.bio = 'Profile evidence in this fixture.';
+  jevFixture.response = { answers: { profile: {
+    type: 'choice', choice: 'unknown', probabilities: { male: .02, female: .03, unknown: .95 }, confidence: .8,
+  } } };
   const guest = await browser.newContext({ viewport: { width: 320, height: 640 } });
   await bridge(guest, fixtureCall(502));
   const friend = await guest.newPage();
   await friend.goto(`${server.origin}/?list=${listId}`);
   await friend.locator('.wish-card img[src^="blob:"]').waitFor();
+  const guestPicker = friend.getByRole('dialog', { name: 'Выбери оформление' });
+  await guestPicker.getByRole('button', { name: 'Подобрать с JEV' }).waitFor();
+  assert.equal(jevFixture.calls.length, 0);
+  await guestPicker.getByRole('button', { name: 'Подобрать с JEV' }).click();
+  await guestPicker.getByText('JEV не смог уверенно подобрать палитру. Выбери вручную.').waitFor();
+  assert.equal(jevFixture.calls.length, 1);
+  await guestPicker.getByRole('button', { name: /Мужчина/ }).click();
+  await guestPicker.getByRole('button', { name: 'Готово' }).click();
+  await guestPicker.waitFor({ state: 'hidden' });
   await friend.getByRole('button', { name: 'Забронировать', exact: true }).click();
   await friend.getByRole('dialog').getByRole('button', { name: 'Забронировать', exact: true }).click();
   await friend.getByText('Твоя бронь').waitFor();

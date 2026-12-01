@@ -1,7 +1,7 @@
 {
-  "name": "wishlist-tg",
+  "name": "iwant",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,7 +20,8 @@
     "check:cloud": "tsc --project tsconfig.cloud.json",
     "test:cloud": "npm run build:cloud && node --test --test-concurrency=1 tests/cloud*.test.ts",
     "test:updates": "node --test tests/update*.test.ts",
-    "cloud:configure": "node scripts/configure-cloud.ts"
+    "cloud:configure": "node scripts/configure-cloud.ts",
+    "cloud:jev-key": "node scripts/jev-key.ts"
   },
   "dependencies": {
     "svelte": "^5.59.2"

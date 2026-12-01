@@ -93,7 +93,9 @@ export function initTelegram(onReady: (backButton: TelegramBackButton | undefine
     const updateTheme = () => {
       const theme = app.colorScheme || 'light';
       root.dataset.theme = theme;
-      const color = theme === 'dark' ? '#171811' : '#f7f7f2';
+      const fallback = theme === 'dark' ? '#171811' : '#f7f7f2';
+      const custom = getComputedStyle(root).getPropertyValue('--canvas').trim();
+      const color = /^#[0-9a-f]{6}$/i.test(custom) ? custom : fallback;
       if (themeColor) themeColor.content = color;
       if (app.isVersionAtLeast?.('6.9')) {
         app.setHeaderColor?.(color);
@@ -105,6 +107,7 @@ export function initTelegram(onReady: (backButton: TelegramBackButton | undefine
     updateTheme();
     app.ready();
     app.onEvent('themeChanged', updateTheme);
+    window.addEventListener('iwant:appearancechange', updateTheme);
     app.onEvent('fullscreenChanged', updateFullscreen);
     updateFullscreen();
 
@@ -118,6 +121,7 @@ export function initTelegram(onReady: (backButton: TelegramBackButton | undefine
     onReady(app.BackButton);
     cleanup = () => {
       app.offEvent('themeChanged', updateTheme);
+      window.removeEventListener('iwant:appearancechange', updateTheme);
       app.offEvent('fullscreenChanged', updateFullscreen);
     };
   });

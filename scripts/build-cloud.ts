@@ -35,7 +35,7 @@ function checkImports(file: string, code: string) {
 }
 
 await collect(source);
-const endpoints = ['schema.js', 'endpoints/wishlist.js', 'endpoints/wishlistPreview.js'];
+const endpoints = ['schema.js', 'endpoints/wishlist.js', 'endpoints/wishlistPreview.js', 'endpoints/wishlistAppearance.js'];
 for (const path of endpoints) {
   if (!sources.has(path)) throw new Error(`Required Telegram module missing: ${path}`);
 }

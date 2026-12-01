@@ -47,3 +47,10 @@ export const previewImages = table('preview_images', {
   bytes: blob('bytes').notNull(),
   created: integer('created').notNull(),
 });
+
+export const appearance = table('wishlist_appearance', {
+  userId: text('user_id').primaryKey(),
+  look: text('look').notNull().default('editorial'),
+  tone: text('tone').notNull().default(''),
+  attemptedAt: integer('attempted_at').notNull().default(0),
+});

@@ -1,0 +1,49 @@
+.appearance-trigger { width: 44px; padding-inline: 0; flex: 0 0 auto; }
+.appearance-dialog form { padding: 22px; }
+.appearance-heading, .appearance-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.appearance-heading h2 { margin: 0; letter-spacing: -.045em; }
+.appearance-dialog fieldset { margin: 17px 0 0; padding: 0; min-width: 0; border: 0; }
+.appearance-dialog legend { padding: 0; margin-bottom: 8px; color: var(--muted); font-size: .84rem; font-weight: 750; }
+.palette-options, .layout-options { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.appearance-option {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  text-align: left;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  font-size: .88rem;
+}
+.appearance-option[aria-pressed='true'] { outline: 2px solid var(--focus); outline-offset: -2px; }
+.palette-option small { color: var(--muted); font-size: .77rem; }
+.palette-option > span { width: 100%; height: 24px; border-radius: 4px; }
+.palette-option[data-palette='rose'] > span { background: linear-gradient(100deg, #ff65a4, #ffd9ee); }
+.palette-option[data-palette='blue'] > span { background: linear-gradient(100deg, #25314c, #718dff); }
+.layout-option > span {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 7px;
+  align-content: end;
+  gap: 3px;
+  width: 100%;
+  height: 34px;
+  padding: 5px;
+  border-radius: 4px;
+  background: var(--hero);
+}
+.layout-option i { display: block; background: var(--hero-ink); opacity: .55; }
+.layout-option[data-preview='gallery'] i:first-child { grid-row: span 2; }
+.layout-option[data-preview='compact'] > span { grid-template-columns: 1fr; grid-auto-rows: 4px; }
+.appearance-privacy, .appearance-feedback { margin: 12px 0 0; color: var(--muted); font-size: .82rem; }
+.appearance-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+@media (max-width: 530px) {
+  .appearance-trigger { width: 38px; min-height: 38px; }
+  .appearance-dialog form { padding: 15px; }
+  .appearance-option { padding: 8px; font-size: .77rem; }
+}

@@ -2,6 +2,7 @@
   import './shell.css';
   import { onMount, tick } from 'svelte';
   import Icon from '../shared/Icon.svelte';
+  import AppearanceControl from '../features/appearance/AppearanceControl.svelte';
   import ListsView from '../features/wishlists/ListsView.svelte';
   import WishlistView from '../features/wishlists/WishlistView.svelte';
   import { createHistory } from '../features/history/history.svelte.ts';
@@ -213,14 +214,17 @@
 
 <header class="topbar">
   <div class="shell topbar-inner">
-    <button class="brand" type="button" aria-label="Хочу" onclick={() => navigate(activeId)}>
-      <img src="/mark.svg" alt="" width="37" height="37" /> <span>хочу<span class="brand-dot">.</span></span>
+    <button class="brand" type="button" aria-label="IWant" onclick={() => navigate(activeId)}>
+      <img src="/mark.svg" alt="" width="37" height="37" /> <span>IWant</span>
     </button>
     <nav aria-label="Разделы">
       <button class:current={view !== 'lists'} aria-current={view !== 'lists' ? 'page' : undefined} onclick={() => navigate(activeId)}>Вишлист</button>
       <button class:current={view === 'lists'} aria-current={view === 'lists' ? 'page' : undefined} onclick={() => navigate(activeId, 'lists')}>Мои списки</button>
     </nav>
-    <button class="button outline new-list" disabled={loading} onclick={() => openModal('list')}><Icon name="plus" size={18} /> <span>Новый список</span></button>
+    <div class="topbar-actions">
+      <AppearanceControl />
+      <button class="button outline new-list" disabled={loading} onclick={() => openModal('list')}><Icon name="plus" size={18} /> <span>Новый список</span></button>
+    </div>
   </div>
 </header>
 
