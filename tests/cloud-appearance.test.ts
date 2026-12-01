@@ -187,6 +187,18 @@ test('resolve remembers genuine uncertainty, including a verified empty profile'
   assert.equal(jevFixture.calls.length, 1);
 });
 
+test('resolve remembers a valid uncertain answer when only part of the profile is available', async () => {
+  await enableJev();
+  jevFixture.chatError = true;
+  jevFixture.photo = new Uint8Array([255, 216, 255, 1]);
+  jevFixture.response = answer('unknown', .05, .05, .9);
+  const uncertain = { ...defaults, status: 'uncertain' };
+  assert.deepEqual(await appearance(resolve, context(2018)), uncertain);
+  assert.deepEqual(await appearance(resolve, context(2018)), uncertain);
+  assert.equal(jevFixture.calls.length, 1);
+  assert.deepEqual(jevFixture.chatReads, [2018]);
+});
+
 test('resolve lets a later launch recover from Telegram, HTTP and malformed reply failures', async () => {
   await enableJev();
   const account = context(2013);

@@ -59,6 +59,5 @@ export async function suggestTone(apiKey: string, profile: ProfileEvidence): Pro
       },
     }),
   });
-  const result = response.ok ? interpretation(await response.json()) : 'unavailable';
-  return result === 'uncertain' && profile.incomplete ? 'unavailable' : result;
+  return response.ok ? interpretation(await response.json()) : 'unavailable';
 }
