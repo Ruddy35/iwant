@@ -1,6 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { applyCdn, inspectCdn } from './cdn.ts';
 import type { CdnConfig } from './cdn.ts';
 import { applyMagic, inspectMagic } from './magic.ts';
@@ -31,7 +32,8 @@ async function assertPublicRelease(publicUrl: string, release: MagicRelease, htm
       ]);
       const check = await api.json() as { ok?: boolean; version?: string; commit?: string };
       const staticRelease = await metadata.json() as { version?: string; commit?: string };
-      const hasNoStore = (response: Response) => /\bno-store\b/i.test(response.headers.get('cache-control') || '');
+      const hasNoStore = (response: Response) => /\bno-store\b/i.test(response.headers.get('cache-control') || '') &&
+        !/^(?:HIT|STALE)$/i.test(response.headers.get('cdn-cache') || '');
       const revalidates = (response: Response) => /\b(?:no-cache|no-store|max-age=0)\b/i.test(response.headers.get('cache-control') || '');
       if (api.ok && check.ok === true && check.version === release.version && check.commit === release.commit &&
           unsigned.status === 401 && hasNoStore(api) && hasNoStore(unsigned) && metadata.ok &&
@@ -91,6 +93,9 @@ async function main() {
 
   assertPlan(digest, planDigest);
   const origin = await applyMagic(magic, release, backend);
+  if (!isDeepStrictEqual(edge, await inspectCdn(cdn, dist, backend.backendOrigin))) {
+    throw new Error('CDN or Storage changed during the container rollout. Generate a fresh plan.');
+  }
   await applyCdn(cdn, dist, edge, origin);
   await assertPublicRelease(edge.publicUrl, release, await readFile(join(dist.distDir, 'index.html'), 'utf8'));
   console.log(`Bunny deployment verified for v${release.version} at ${edge.publicUrl}`);
