@@ -57,6 +57,25 @@ test('production SPA and Telegram integration in Chromium', async t => {
     assert.equal((await revalidated.arrayBuffer()).byteLength, 0);
   });
 
+  await t.test('My Lists hides the original-link demo and keeps personal lists with its title', async () => {
+    const page = await browser.newPage();
+    try {
+      const title = 'Моя обсессия';
+      const created = await page.request.post(origin + '/api/lists', { data: { title } });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json() as Wishlist;
+      await page.goto(origin + '/?view=lists');
+      const examples = page.getByRole('list', { name: 'Примеры вишлистов' });
+      await examples.getByRole('button', { name: /На день рождения/ }).waitFor();
+      assert.equal(await examples.getByText(title, { exact: true }).count(), 0);
+      await page.getByRole('list', { name: 'Личные списки' }).getByText(title, { exact: true }).click();
+      await heading(page, title);
+      assert.equal(new URL(page.url()).searchParams.get('list'), id);
+    } finally {
+      await page.close();
+    }
+  });
+
   await t.test('desktop owner and 320px guest: create, share, book, cancel, filter history', async () => {
     const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 880 } });
     const guestContext = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });

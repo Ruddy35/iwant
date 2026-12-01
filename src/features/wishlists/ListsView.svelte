@@ -13,6 +13,7 @@
   }
 
   let { personal, demos, onNavigate, onCreate }: Props = $props();
+  const visibleDemos = $derived(demos.filter(item => item.id !== 'demo'));
 </script>
 
 <section class="collection" aria-labelledby="collection-title">
@@ -35,9 +36,9 @@
       <button class="text-button" onclick={onCreate}>Создать список</button>
     </div>
   {/if}
-  {#if demos.length}
+  {#if visibleDemos.length}
     <ul class="collection-demos" aria-label="Примеры вишлистов">
-      {#each demos as demo (demo.id)}
+      {#each visibleDemos as demo (demo.id)}
         <li><button class="demo-row" onclick={() => onNavigate(demo.id)}>
           <span class="list-cover wish-image" aria-hidden="true"><WishPhoto image={demo.wishes.find(wish => wish.image)?.image} sizes="64px" /></span>
           <span class="list-copy"><strong>{demo.title}</strong><span>Демо · {countLabel(demo.wishes.length)}</span></span>
