@@ -25,7 +25,7 @@ export async function routeApi(req: IncomingMessage, res: ServerResponse, path: 
       const requested = search.get('list');
       const id = requested ?? lists[0]?.id ?? example.id;
       if (!validListId.test(id)) throw new HttpError(404, 'Страница не найдена.');
-      response.selected = getList(id, user, include === 'list' && requested !== null);
+      response.selected = getList(id, user, requested !== null);
     }
     return send(res, response);
   }

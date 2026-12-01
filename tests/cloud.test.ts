@@ -50,6 +50,12 @@ test('dated bookings use the supplied local day and preserve the v1 fallback', a
   await assert.rejects(call(guest, 'PUT', booking, { date: '2026-12-02', utcOffsetMinutes: 1000 }), status(400));
   assert.equal((await call(guest, 'PUT', booking, { date: '2026-12-01' })).wishes[0].date, '2026-12-01');
   assert.equal((await call(guest, 'PUT', booking, { date: '2026-12-02', utcOffsetMinutes: 180 })).wishes[0].date, '2026-12-02');
+  await call(guest, 'DELETE', booking);
+  const { events } = await call<HistoryResponse>(owner, 'GET', list + '/history');
+  assert.deepEqual(events.map(event => [event.type, event.date]), [
+    ['cancel', '2026-12-02'], ['reserve', '2026-12-02'], ['reserve', '2026-12-01'],
+  ]);
+  assert.ok(events.every(event => event.actorId === events[0].actorId && event.wishTitle === 'Подарок'));
 });
 
 test('concurrent wish edits, booking, cancellations, private history and paging', async () => {
@@ -69,10 +75,11 @@ test('concurrent wish edits, booking, cancellations, private history and paging'
   await assert.rejects(call(3101, 'PUT', booking, { date: '2100-02-30' }), status(400));
   await assert.rejects(call(3101, 'PUT', booking, { date: '2000-01-01' }), status(400));
   await assert.rejects(call(3101, 'PATCH', wish, { title: 'no' }), status(403));
-  for (const id of [3101, 3102]) {
-    await call(id, 'GET', list);
-    await call(id, 'POST', wish + '/view');
-  }
+  await call(owner, 'GET', '/home?include=history&list=' + created.id);
+  await call(owner, 'POST', wish + '/view');
+  await call(3101, 'GET', '/home?include=list&list=' + created.id);
+  await call(3102, 'GET', '/home?include=history&list=' + created.id);
+  for (const guest of [3101, 3102]) await call(guest, 'POST', wish + '/view');
   const date = '2111-03-31';
   const replies = await Promise.allSettled([3101, 3102].map(user => call(user, 'PUT', booking, { date })));
   const winner = replies[0].status === 'fulfilled' ? 3101 : 3102;
@@ -101,6 +108,7 @@ test('concurrent wish edits, booking, cancellations, private history and paging'
   const events = [...first.events, ...second.events];
   assert.equal(new Set(events.map(e => e.id)).size, 50);
   assert.equal(events.filter(e => e.type === 'reserve').length, 1);
+  assert.equal(events.filter(e => e.type === 'wish_view').length, 2);
   const cancellations = events.filter(e => e.type === 'cancel');
   assert.equal(cancellations.length, 1);
   assert.equal(cancellations[0].date, date);
