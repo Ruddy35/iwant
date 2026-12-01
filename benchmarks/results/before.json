@@ -1,0 +1,1393 @@
+{
+  "label": "baseline",
+  "measuredAt": "2026-12-01T17:05:40.612Z",
+  "environment": {
+    "platform": "darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "node": "v22.23.5",
+    "cpu": "Apple M5",
+    "parallelism": 10,
+    "memoryBytes": 25769803776
+  },
+  "settings": {
+    "warmupPerApiRun": "max(40, 2 × concurrency)",
+    "requestCountPerApiRun": 480,
+    "concurrencyLevels": [
+      1,
+      16,
+      48
+    ],
+    "browserRepetitions": 7,
+    "counts": {
+      "short": 12,
+      "long": 150,
+      "history": 260
+    },
+    "headless": true,
+    "transport": "loopback HTTP, client and server on same host",
+    "browserSdk": "DNS blocked for cold/warm controls; cold-only external-SDK fixture intercepts and delays response",
+    "sdkDelayMs": 400,
+    "mobile": {
+      "width": 360,
+      "height": 740
+    },
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "throttle": {
+      "latency": 150,
+      "downloadThroughput": 200000,
+      "uploadThroughput": 93750,
+      "cpuRate": 4
+    },
+    "encoding": "file gzip level 9; real transfer from browser Resource Timing",
+    "browserReady": "DOM content loaded and wishlist h1 rendered"
+  },
+  "bundle": {
+    "files": [
+      {
+        "path": "assets/index-DpFnwYvB.js",
+        "raw": 90214,
+        "gzip": 32279
+      },
+      {
+        "path": "assets/index-zYbvG4SR.css",
+        "raw": 16803,
+        "gzip": 4637
+      },
+      {
+        "path": "demo/backpack.webp",
+        "raw": 49088,
+        "gzip": 48629
+      },
+      {
+        "path": "demo/headphones.webp",
+        "raw": 40028,
+        "gzip": 39566
+      },
+      {
+        "path": "demo/watch.webp",
+        "raw": 14356,
+        "gzip": 13637
+      },
+      {
+        "path": "fonts/manrope-OFL.txt",
+        "raw": 4387,
+        "gzip": 1973
+      },
+      {
+        "path": "fonts/manrope-cyrillic.woff2",
+        "raw": 14432,
+        "gzip": 14455
+      },
+      {
+        "path": "fonts/manrope-latin.woff2",
+        "raw": 25312,
+        "gzip": 25332
+      },
+      {
+        "path": "index.html",
+        "raw": 721,
+        "gzip": 437
+      },
+      {
+        "path": "mark.svg",
+        "raw": 228,
+        "gzip": 186
+      }
+    ],
+    "total": {
+      "raw": 255569,
+      "gzip": 181131
+    },
+    "groups": {
+      "html": {
+        "raw": 721,
+        "gzip": 437
+      },
+      "js": {
+        "raw": 90214,
+        "gzip": 32279
+      },
+      "css": {
+        "raw": 16803,
+        "gzip": 4637
+      },
+      "fonts": {
+        "raw": 39744,
+        "gzip": 39787
+      },
+      "images": {
+        "raw": 103700,
+        "gzip": 102018
+      }
+    }
+  },
+  "api": {
+    "home_owner": [
+      {
+        "concurrency": 1,
+        "requests": 480,
+        "elapsedMs": 85.91487499999994,
+        "requestsPerSecond": 5586.93,
+        "latencyMs": {
+          "p50": 0.17,
+          "p95": 0.22,
+          "p99": 0.37,
+          "min": 0.13,
+          "max": 1.44
+        },
+        "averageResponseBytes": 1437
+      },
+      {
+        "concurrency": 16,
+        "requests": 480,
+        "elapsedMs": 37.16570899999999,
+        "requestsPerSecond": 12915.13,
+        "latencyMs": {
+          "p50": 1.02,
+          "p95": 2.16,
+          "p99": 2.92,
+          "min": 0.18,
+          "max": 3.34
+        },
+        "averageResponseBytes": 1437
+      },
+      {
+        "concurrency": 48,
+        "requests": 480,
+        "elapsedMs": 38.30162500000006,
+        "requestsPerSecond": 12532.11,
+        "latencyMs": {
+          "p50": 3.16,
+          "p95": 6.89,
+          "p99": 8.66,
+          "min": 0.65,
+          "max": 10.2
+        },
+        "averageResponseBytes": 1437
+      }
+    ],
+    "list_short_guest_activity": [
+      {
+        "concurrency": 1,
+        "requests": 480,
+        "elapsedMs": 90.90183400000001,
+        "requestsPerSecond": 5280.42,
+        "latencyMs": {
+          "p50": 0.17,
+          "p95": 0.23,
+          "p99": 1.05,
+          "min": 0.13,
+          "max": 2.46
+        },
+        "averageResponseBytes": 4103
+      },
+      {
+        "concurrency": 16,
+        "requests": 480,
+        "elapsedMs": 68.08095800000001,
+        "requestsPerSecond": 7050.43,
+        "latencyMs": {
+          "p50": 1.79,
+          "p95": 4.34,
+          "p99": 8.4,
+          "min": 0.41,
+          "max": 8.72
+        },
+        "averageResponseBytes": 4103
+      },
+      {
+        "concurrency": 48,
+        "requests": 480,
+        "elapsedMs": 52.98587500000008,
+        "requestsPerSecond": 9059.02,
+        "latencyMs": {
+          "p50": 4.84,
+          "p95": 7.25,
+          "p99": 9.92,
+          "min": 2.31,
+          "max": 10.22
+        },
+        "averageResponseBytes": 4103
+      }
+    ],
+    "list_long_guest_activity": [
+      {
+        "concurrency": 1,
+        "requests": 480,
+        "elapsedMs": 183.09687500000007,
+        "requestsPerSecond": 2621.56,
+        "latencyMs": {
+          "p50": 0.36,
+          "p95": 0.49,
+          "p99": 1.01,
+          "min": 0.31,
+          "max": 1.42
+        },
+        "averageResponseBytes": 49837
+      },
+      {
+        "concurrency": 16,
+        "requests": 480,
+        "elapsedMs": 159.87099999999987,
+        "requestsPerSecond": 3002.42,
+        "latencyMs": {
+          "p50": 4.35,
+          "p95": 9.22,
+          "p99": 12.5,
+          "min": 0.48,
+          "max": 17.53
+        },
+        "averageResponseBytes": 49837
+      },
+      {
+        "concurrency": 48,
+        "requests": 480,
+        "elapsedMs": 157.99141700000018,
+        "requestsPerSecond": 3038.14,
+        "latencyMs": {
+          "p50": 14.41,
+          "p95": 18.29,
+          "p99": 33.04,
+          "min": 0.76,
+          "max": 33.72
+        },
+        "averageResponseBytes": 49837
+      }
+    ],
+    "history_owner": [
+      {
+        "concurrency": 1,
+        "requests": 480,
+        "elapsedMs": 102.41279199999985,
+        "requestsPerSecond": 4686.91,
+        "latencyMs": {
+          "p50": 0.2,
+          "p95": 0.26,
+          "p99": 0.53,
+          "min": 0.17,
+          "max": 0.96
+        },
+        "averageResponseBytes": 7353
+      },
+      {
+        "concurrency": 16,
+        "requests": 480,
+        "elapsedMs": 77.81224999999995,
+        "requestsPerSecond": 6168.69,
+        "latencyMs": {
+          "p50": 2.26,
+          "p95": 4.66,
+          "p99": 5.27,
+          "min": 0.29,
+          "max": 5.53
+        },
+        "averageResponseBytes": 7353
+      },
+      {
+        "concurrency": 48,
+        "requests": 480,
+        "elapsedMs": 76.28624999999988,
+        "requestsPerSecond": 6292.09,
+        "latencyMs": {
+          "p50": 7.2,
+          "p95": 13.04,
+          "p99": 14.87,
+          "min": 0.46,
+          "max": 15.77
+        },
+        "averageResponseBytes": 7353
+      }
+    ]
+  },
+  "browser": {
+    "chromium": "151.0.7922.34",
+    "observations": {
+      "desktop_demo": {
+        "cold": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 74.4,
+              "p95": 162.4,
+              "p99": 162.4,
+              "min": 55,
+              "max": 162.4
+            },
+            "ttfbMs": {
+              "p50": 1,
+              "p95": 6.7,
+              "p99": 6.7,
+              "min": 0.8,
+              "max": 6.7
+            },
+            "domContentLoadedMs": {
+              "p50": 34.4,
+              "p95": 77.7,
+              "p99": 77.7,
+              "min": 32.2,
+              "max": 77.7
+            },
+            "resourceCount": {
+              "p50": 11,
+              "p95": 11,
+              "p99": 11,
+              "min": 11,
+              "max": 11
+            },
+            "transferredBytes": {
+              "p50": 255891,
+              "p95": 255891,
+              "p99": 255891,
+              "min": 255891,
+              "max": 255891
+            },
+            "jsTransferBytes": {
+              "p50": 90514,
+              "p95": 90514,
+              "p99": 90514,
+              "min": 90514,
+              "max": 90514
+            },
+            "stylesTransferBytes": {
+              "p50": 17103,
+              "p95": 17103,
+              "p99": 17103,
+              "min": 17103,
+              "max": 17103
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 162.39999997615814,
+              "ttfbMs": 3.599999964237213,
+              "domContentLoadedMs": 77.69999998807907,
+              "resourceCount": 11,
+              "transferredBytes": 255891,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 55,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 32.19999998807907,
+              "resourceCount": 11,
+              "transferredBytes": 255891,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 94,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 37.90000003576279,
+              "resourceCount": 11,
+              "transferredBytes": 255891,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 64.40000003576279,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 34.40000003576279,
+              "resourceCount": 11,
+              "transferredBytes": 255891,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 74.39999997615814,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 32.89999997615814,
+              "resourceCount": 11,
+              "transferredBytes": 255891,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 93.39999997615814,
+              "ttfbMs": 6.699999988079071,
+              "domContentLoadedMs": 41.89999997615814,
+              "resourceCount": 11,
+              "transferredBytes": 255891,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 60.10000002384186,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 33.69999998807907,
+              "resourceCount": 11,
+              "transferredBytes": 255891,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            }
+          ]
+        },
+        "warm": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 40.7,
+              "p95": 53,
+              "p99": 53,
+              "min": 35.4,
+              "max": 53
+            },
+            "ttfbMs": {
+              "p50": 1.1,
+              "p95": 3.2,
+              "p99": 3.2,
+              "min": 0.8,
+              "max": 3.2
+            },
+            "domContentLoadedMs": {
+              "p50": 25.7,
+              "p95": 29.9,
+              "p99": 29.9,
+              "min": 20.8,
+              "max": 29.9
+            },
+            "resourceCount": {
+              "p50": 8,
+              "p95": 11,
+              "p99": 11,
+              "min": 8,
+              "max": 11
+            },
+            "transferredBytes": {
+              "p50": 3558,
+              "p95": 107930,
+              "p99": 107930,
+              "min": 3558,
+              "max": 107930
+            },
+            "jsTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            },
+            "stylesTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 43.10000002384186,
+              "ttfbMs": 3.200000047683716,
+              "domContentLoadedMs": 28.600000023841858,
+              "resourceCount": 8,
+              "transferredBytes": 3558,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 40.69999998807907,
+              "ttfbMs": 1.2999999523162842,
+              "domContentLoadedMs": 23.899999976158142,
+              "resourceCount": 11,
+              "transferredBytes": 107930,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 53,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 29.900000035762787,
+              "resourceCount": 11,
+              "transferredBytes": 107930,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 38.39999997615814,
+              "ttfbMs": 0.8999999761581421,
+              "domContentLoadedMs": 25.19999998807907,
+              "resourceCount": 8,
+              "transferredBytes": 3558,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 35.39999997615814,
+              "ttfbMs": 0.8999999761581421,
+              "domContentLoadedMs": 20.799999952316284,
+              "resourceCount": 8,
+              "transferredBytes": 3558,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 40.19999998807907,
+              "ttfbMs": 1.300000011920929,
+              "domContentLoadedMs": 27.19999998807907,
+              "resourceCount": 8,
+              "transferredBytes": 3558,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 40.89999997615814,
+              "ttfbMs": 1.100000023841858,
+              "domContentLoadedMs": 25.69999998807907,
+              "resourceCount": 11,
+              "transferredBytes": 107930,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            }
+          ]
+        }
+      },
+      "desktop_long": {
+        "cold": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 81.6,
+              "p95": 125.1,
+              "p99": 125.1,
+              "min": 77,
+              "max": 125.1
+            },
+            "ttfbMs": {
+              "p50": 0.8,
+              "p95": 1,
+              "p99": 1,
+              "min": 0.7,
+              "max": 1
+            },
+            "domContentLoadedMs": {
+              "p50": 36.4,
+              "p95": 58.8,
+              "p99": 58.8,
+              "min": 33.7,
+              "max": 58.8
+            },
+            "resourceCount": {
+              "p50": 12,
+              "p95": 12,
+              "p99": 12,
+              "min": 9,
+              "max": 12
+            },
+            "transferredBytes": {
+              "p50": 306028,
+              "p95": 306028,
+              "p99": 306028,
+              "min": 201656,
+              "max": 306028
+            },
+            "jsTransferBytes": {
+              "p50": 90514,
+              "p95": 90514,
+              "p99": 90514,
+              "min": 90514,
+              "max": 90514
+            },
+            "stylesTransferBytes": {
+              "p50": 17103,
+              "p95": 17103,
+              "p99": 17103,
+              "min": 17103,
+              "max": 17103
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 125.10000002384186,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 58.80000001192093,
+              "resourceCount": 12,
+              "transferredBytes": 306028,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 84.69999998807907,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 35.60000002384186,
+              "resourceCount": 12,
+              "transferredBytes": 306028,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 92.19999998807907,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 38.5,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 81.59999996423721,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 41.30000001192093,
+              "resourceCount": 12,
+              "transferredBytes": 306028,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 80.19999998807907,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 35.69999998807907,
+              "resourceCount": 12,
+              "transferredBytes": 306028,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 77,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 36.39999997615814,
+              "resourceCount": 12,
+              "transferredBytes": 306028,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 77.69999998807907,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 33.69999998807907,
+              "resourceCount": 12,
+              "transferredBytes": 306028,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            }
+          ]
+        },
+        "warm": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 66.3,
+              "p95": 78.9,
+              "p99": 78.9,
+              "min": 59.9,
+              "max": 78.9
+            },
+            "ttfbMs": {
+              "p50": 1.2,
+              "p95": 2.7,
+              "p99": 2.7,
+              "min": 0.8,
+              "max": 2.7
+            },
+            "domContentLoadedMs": {
+              "p50": 31.5,
+              "p95": 38.8,
+              "p99": 38.8,
+              "min": 23.7,
+              "max": 38.8
+            },
+            "resourceCount": {
+              "p50": 12,
+              "p95": 12,
+              "p99": 12,
+              "min": 9,
+              "max": 12
+            },
+            "transferredBytes": {
+              "p50": 158067,
+              "p95": 158067,
+              "p99": 158067,
+              "min": 53695,
+              "max": 158067
+            },
+            "jsTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            },
+            "stylesTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 60.5,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 23.69999998807907,
+              "resourceCount": 12,
+              "transferredBytes": 158067,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 66.30000001192093,
+              "ttfbMs": 2.300000011920929,
+              "domContentLoadedMs": 30.80000001192093,
+              "resourceCount": 12,
+              "transferredBytes": 158067,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 63.299999952316284,
+              "ttfbMs": 1.199999988079071,
+              "domContentLoadedMs": 31.5,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 72.19999998807907,
+              "ttfbMs": 0.8999999761581421,
+              "domContentLoadedMs": 32.30000001192093,
+              "resourceCount": 12,
+              "transferredBytes": 158067,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 59.89999997615814,
+              "ttfbMs": 2.099999964237213,
+              "domContentLoadedMs": 29.399999976158142,
+              "resourceCount": 12,
+              "transferredBytes": 158067,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 71.5,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 38.80000001192093,
+              "resourceCount": 12,
+              "transferredBytes": 158067,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 78.89999997615814,
+              "ttfbMs": 2.699999988079071,
+              "domContentLoadedMs": 37.39999997615814,
+              "resourceCount": 12,
+              "transferredBytes": 158067,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            }
+          ]
+        }
+      },
+      "throttled_demo": {
+        "cold": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 1130.9,
+              "p95": 1135.5,
+              "p99": 1135.5,
+              "min": 1115.3,
+              "max": 1135.5
+            },
+            "ttfbMs": {
+              "p50": 0.9,
+              "p95": 1.1,
+              "p99": 1.1,
+              "min": 0.6,
+              "max": 1.1
+            },
+            "domContentLoadedMs": {
+              "p50": 916.1,
+              "p95": 921.2,
+              "p99": 921.2,
+              "min": 909.9,
+              "max": 921.2
+            },
+            "resourceCount": {
+              "p50": 5,
+              "p95": 5,
+              "p99": 5,
+              "min": 5,
+              "max": 5
+            },
+            "transferredBytes": {
+              "p50": 110647,
+              "p95": 110647,
+              "p99": 110647,
+              "min": 110647,
+              "max": 110647
+            },
+            "jsTransferBytes": {
+              "p50": 90514,
+              "p95": 90514,
+              "p99": 90514,
+              "min": 90514,
+              "max": 90514
+            },
+            "stylesTransferBytes": {
+              "p50": 17103,
+              "p95": 17103,
+              "p99": 17103,
+              "min": 17103,
+              "max": 17103
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 1133.300000011921,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 921.1999999880791,
+              "resourceCount": 5,
+              "transferredBytes": 110647,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1130.9000000357628,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 916.1000000238419,
+              "resourceCount": 5,
+              "transferredBytes": 110647,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1134.699999988079,
+              "ttfbMs": 0.5999999642372131,
+              "domContentLoadedMs": 918.3999999761581,
+              "resourceCount": 5,
+              "transferredBytes": 110647,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1135.5,
+              "ttfbMs": 1.100000023841858,
+              "domContentLoadedMs": 917.1000000238419,
+              "resourceCount": 5,
+              "transferredBytes": 110647,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1123,
+              "ttfbMs": 0.9000000357627869,
+              "domContentLoadedMs": 915.9000000357628,
+              "resourceCount": 5,
+              "transferredBytes": 110647,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1130.9000000357628,
+              "ttfbMs": 0.9000000357627869,
+              "domContentLoadedMs": 909.9000000357628,
+              "resourceCount": 5,
+              "transferredBytes": 110647,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1115.2999999523163,
+              "ttfbMs": 0.7999999523162842,
+              "domContentLoadedMs": 913.7999999523163,
+              "resourceCount": 5,
+              "transferredBytes": 110647,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            }
+          ]
+        },
+        "warm": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 377.3,
+              "p95": 386.6,
+              "p99": 386.6,
+              "min": 350.2,
+              "max": 386.6
+            },
+            "ttfbMs": {
+              "p50": 1,
+              "p95": 1.1,
+              "p99": 1.1,
+              "min": 0.7,
+              "max": 1.1
+            },
+            "domContentLoadedMs": {
+              "p50": 195.2,
+              "p95": 199.5,
+              "p99": 199.5,
+              "min": 172.1,
+              "max": 199.5
+            },
+            "resourceCount": {
+              "p50": 7,
+              "p95": 7,
+              "p99": 7,
+              "min": 7,
+              "max": 7
+            },
+            "transferredBytes": {
+              "p50": 3030,
+              "p95": 3030,
+              "p99": 3030,
+              "min": 3030,
+              "max": 3030
+            },
+            "jsTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            },
+            "stylesTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 366.10000002384186,
+              "ttfbMs": 1.100000023841858,
+              "domContentLoadedMs": 182.89999997615814,
+              "resourceCount": 7,
+              "transferredBytes": 3030,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 378.30000001192093,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 195.30000001192093,
+              "resourceCount": 7,
+              "transferredBytes": 3030,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 386.5999999642372,
+              "ttfbMs": 0.7999999523162842,
+              "domContentLoadedMs": 198.69999998807907,
+              "resourceCount": 7,
+              "transferredBytes": 3030,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 381.69999998807907,
+              "ttfbMs": 0.800000011920929,
+              "domContentLoadedMs": 199.5,
+              "resourceCount": 7,
+              "transferredBytes": 3030,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 350.19999998807907,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 172.0999999642372,
+              "resourceCount": 7,
+              "transferredBytes": 3030,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 377.30000001192093,
+              "ttfbMs": 0.7000000476837158,
+              "domContentLoadedMs": 195.20000004768372,
+              "resourceCount": 7,
+              "transferredBytes": 3030,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 358,
+              "ttfbMs": 1,
+              "domContentLoadedMs": 172.4000000357628,
+              "resourceCount": 7,
+              "transferredBytes": 3030,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            }
+          ]
+        }
+      },
+      "throttled_long": {
+        "cold": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 1647.6,
+              "p95": 1662.1,
+              "p99": 1662.1,
+              "min": 1643.7,
+              "max": 1662.1
+            },
+            "ttfbMs": {
+              "p50": 0.7,
+              "p95": 0.9,
+              "p99": 0.9,
+              "min": 0.6,
+              "max": 0.9
+            },
+            "domContentLoadedMs": {
+              "p50": 910,
+              "p95": 913.1,
+              "p99": 913.1,
+              "min": 906.5,
+              "max": 913.1
+            },
+            "resourceCount": {
+              "p50": 9,
+              "p95": 9,
+              "p99": 9,
+              "min": 9,
+              "max": 9
+            },
+            "transferredBytes": {
+              "p50": 201656,
+              "p95": 201656,
+              "p99": 201656,
+              "min": 201656,
+              "max": 201656
+            },
+            "jsTransferBytes": {
+              "p50": 90514,
+              "p95": 90514,
+              "p99": 90514,
+              "min": 90514,
+              "max": 90514
+            },
+            "stylesTransferBytes": {
+              "p50": 17103,
+              "p95": 17103,
+              "p99": 17103,
+              "min": 17103,
+              "max": 17103
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 1646.300000011921,
+              "ttfbMs": 0.6000000238418579,
+              "domContentLoadedMs": 909.7000000476837,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1662.1000000238419,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 912,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1649.5,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 906.5,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1643.699999988079,
+              "ttfbMs": 0.8999999761581421,
+              "domContentLoadedMs": 911.5,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1655.699999988079,
+              "ttfbMs": 0.7999999523162842,
+              "domContentLoadedMs": 908.8999999761581,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1646.199999988079,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 910,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 1647.6000000238419,
+              "ttfbMs": 0.6000000238418579,
+              "domContentLoadedMs": 913.1000000238419,
+              "resourceCount": 9,
+              "transferredBytes": 201656,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            }
+          ]
+        },
+        "warm": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 855.4,
+              "p95": 869,
+              "p99": 869,
+              "min": 844.1,
+              "max": 869
+            },
+            "ttfbMs": {
+              "p50": 0.7,
+              "p95": 0.9,
+              "p99": 0.9,
+              "min": 0.7,
+              "max": 0.9
+            },
+            "domContentLoadedMs": {
+              "p50": 202.7,
+              "p95": 213.5,
+              "p99": 213.5,
+              "min": 200.2,
+              "max": 213.5
+            },
+            "resourceCount": {
+              "p50": 9,
+              "p95": 9,
+              "p99": 9,
+              "min": 9,
+              "max": 9
+            },
+            "transferredBytes": {
+              "p50": 53695,
+              "p95": 53695,
+              "p99": 53695,
+              "min": 53695,
+              "max": 53695
+            },
+            "jsTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            },
+            "stylesTransferBytes": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 855.4000000357628,
+              "ttfbMs": 0.7000000476837158,
+              "domContentLoadedMs": 211.9000000357628,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 862.1000000238419,
+              "ttfbMs": 0.9000000357627869,
+              "domContentLoadedMs": 207.10000002384186,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 869,
+              "ttfbMs": 0.7000000476837158,
+              "domContentLoadedMs": 213.5,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 849.6000000238419,
+              "ttfbMs": 0.7000000476837158,
+              "domContentLoadedMs": 200.20000004768372,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 847.3000000119209,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 200.9000000357628,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 858,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 201.89999997615814,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            },
+            {
+              "readyMs": 844.1000000238419,
+              "ttfbMs": 0.699999988079071,
+              "domContentLoadedMs": 202.69999998807907,
+              "resourceCount": 9,
+              "transferredBytes": 53695,
+              "jsTransferBytes": 0,
+              "stylesTransferBytes": 0
+            }
+          ]
+        }
+      },
+      "desktop_sdk_delay": {
+        "cold": {
+          "samples": 7,
+          "metrics": {
+            "readyMs": {
+              "p50": 469.7,
+              "p95": 483.8,
+              "p99": 483.8,
+              "min": 451.9,
+              "max": 483.8
+            },
+            "ttfbMs": {
+              "p50": 18.1,
+              "p95": 22.6,
+              "p99": 22.6,
+              "min": 13.3,
+              "max": 22.6
+            },
+            "domContentLoadedMs": {
+              "p50": 441.4,
+              "p95": 456.3,
+              "p99": 456.3,
+              "min": 429.6,
+              "max": 456.3
+            },
+            "resourceCount": {
+              "p50": 7,
+              "p95": 10,
+              "p99": 10,
+              "min": 6,
+              "max": 10
+            },
+            "transferredBytes": {
+              "p50": 150991,
+              "p95": 206503,
+              "p99": 206503,
+              "min": 136259,
+              "max": 206503
+            },
+            "jsTransferBytes": {
+              "p50": 90514,
+              "p95": 90514,
+              "p99": 90514,
+              "min": 90514,
+              "max": 90514
+            },
+            "stylesTransferBytes": {
+              "p50": 17103,
+              "p95": 17103,
+              "p99": 17103,
+              "min": 17103,
+              "max": 17103
+            }
+          },
+          "observations": [
+            {
+              "readyMs": 483.39999997615814,
+              "ttfbMs": 19.399999976158142,
+              "domContentLoadedMs": 455.39999997615814,
+              "resourceCount": 7,
+              "transferredBytes": 150991,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 469.69999998807907,
+              "ttfbMs": 18.100000023841858,
+              "domContentLoadedMs": 441.39999997615814,
+              "resourceCount": 9,
+              "transferredBytes": 205975,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 451.9000000357628,
+              "ttfbMs": 13.300000011920929,
+              "domContentLoadedMs": 429.60000002384186,
+              "resourceCount": 10,
+              "transferredBytes": 206503,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 483.80000001192093,
+              "ttfbMs": 21.30000001192093,
+              "domContentLoadedMs": 456.30000001192093,
+              "resourceCount": 7,
+              "transferredBytes": 150991,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 482.10000002384186,
+              "ttfbMs": 16.69999998807907,
+              "domContentLoadedMs": 446.80000001192093,
+              "resourceCount": 6,
+              "transferredBytes": 136259,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 458.80000001192093,
+              "ttfbMs": 22.600000023841858,
+              "domContentLoadedMs": 439.60000002384186,
+              "resourceCount": 7,
+              "transferredBytes": 150991,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            },
+            {
+              "readyMs": 468.5999999642372,
+              "ttfbMs": 15.199999988079071,
+              "domContentLoadedMs": 436.89999997615814,
+              "resourceCount": 10,
+              "transferredBytes": 206503,
+              "jsTransferBytes": 90514,
+              "stylesTransferBytes": 17103
+            }
+          ]
+        },
+        "interceptedSdkRequests": 7
+      }
+    }
+  }
+}
