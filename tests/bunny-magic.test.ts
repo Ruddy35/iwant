@@ -20,7 +20,7 @@ function fixture() {
     db: null as typeof db | null,
     app: null as {id: string; name: string; containerTemplates: Template[]; status: string} | null,
     zone: {MagicContainersAppId: 'app-1', MagicContainersEndpointId: 'ep-1',
-      CacheControlMaxAgeOverride: -1, CacheControlPublicMaxAgeOverride: -1, EdgeRules: [] as unknown[],
+      CacheControlMaxAgeOverride: -1, CacheControlPublicMaxAgeOverride: -1, EdgeRules: null as unknown[] | null,
       CacheErrorResponses: false, IgnoreQueryStrings: true, EnableRequestCoalescing: true, UseStaleWhileOffline: false, UseStaleWhileUpdating: false, BlockPostRequests: false},
   };
   const config: MagicConfig = {

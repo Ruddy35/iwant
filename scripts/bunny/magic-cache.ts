@@ -40,17 +40,19 @@ export async function inspectEndpointCache(request: AccountRequest, appId: strin
   if (!/^[1-9]\d*$/.test(endpoint.pullZoneId)) throw new Error('Bunny did not return the endpoint pull zone ID');
   interface Zone extends Record<string, unknown> {
     MagicContainersAppId: string; MagicContainersEndpointId: string;
-    EdgeRules: {Enabled: boolean; ActionType: string | number; ExtraActions?: {ActionType: string | number}[]}[];
+    EdgeRules: {Enabled: boolean; ActionType: string | number; ExtraActions?: {ActionType: string | number}[]}[] | null;
   }
   const zone = await request<Zone>(`/pullzone/${endpoint.pullZoneId}`);
   if (zone.MagicContainersAppId !== appId || zone.MagicContainersEndpointId !== endpoint.id) {
     throw new Error('The pull zone does not belong to the selected Magic Containers endpoint');
   }
+  const rules = zone.EdgeRules === null ? [] : zone.EdgeRules;
+  if (!Array.isArray(rules)) throw new Error('Bunny did not return the Magic endpoint pull zone rules');
   const unsafeActions = new Set(['2', '3', '5', '6', '10', '16', '17', '21', '22', '25', '26',
     'OriginUrl', 'OverrideCacheTime', 'SetResponseHeader', 'SetRequestHeader', 'OverrideCacheTimePublic',
     'OverrideBrowserCacheTime', 'OriginStorage', 'RunEdgeScript', 'OriginMagicContainers',
     'OverrideBrowserCacheResponseHeader', 'RemoveBrowserCacheResponseHeader']);
-  if (Number(zone.PermaCacheStorageZoneId) > 0 || zone.EdgeRules.some(rule => rule.Enabled &&
+  if (Number(zone.PermaCacheStorageZoneId) > 0 || rules.some(rule => rule.Enabled &&
       [rule, ...(rule.ExtraActions ?? [])].some(action => unsafeActions.has(String(action.ActionType))))) {
     throw new Error('Existing API endpoint pull zone rules or Perma-Cache may override the uncached origin. Review this zone before applying.');
   }
