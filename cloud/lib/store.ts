@@ -1,6 +1,7 @@
 import { db } from 'sdk';
 import type { ListSummary, Wish, Wishlist } from '../../src/shared/types.ts';
 import { demo, demos, example } from './demo.ts';
+import { needsReorder, readWishOrder } from './wish-order.ts';
 import { normalizeWishImage } from './preview.ts';
 import { fail, field, fields, webUrl } from './validation.ts';
 import type { Actor, Fields } from './validation.ts';
@@ -117,6 +118,28 @@ export async function deleteList(id: string, user: Actor) {
   return { deleted: true };
 }
 
+function saveWishes(list: ListRow, wishes: string) {
+  return db.run(`UPDATE wishlist_lists SET wishes = :wishes, revision = revision + 1
+    WHERE id = :id AND owner = :owner AND deleted = 0 AND revision = :revision`, {
+    ':id': list.id, ':owner': list.owner, ':revision': list.revision, ':wishes': wishes,
+  });
+}
+
+export async function reorderWishes(id: string, user: Actor, input: Fields) {
+  let list = await ownList(id, user);
+  const order = readWishOrder(input, fail);
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const wishes = listWishes(list);
+    if (!needsReorder(wishes.map(wish => wish.id), order, fail)) return presentList(list, user);
+    const byId = new Map(wishes.map(wish => [wish.id, wish]));
+    const reordered = JSON.stringify(order.wishIds.map(wishId => byId.get(wishId)!));
+    const result = await saveWishes(list, reordered);
+    if (result.rowsAffected) return presentList({ ...list, wishes: reordered }, user);
+    list = await ownList(id, user);
+  }
+  return fail(409, 'Список уже изменился. Повтори действие.');
+}
+
 const editableWishFields = ['title', 'note', 'price', 'url', 'image'] as const;
 
 function expectedWish(value: unknown) {
@@ -153,10 +176,7 @@ export async function changeWish(id: string, user: Actor, wishId: string | undef
       wishes[index] = { ...current, ...item };
     }
     else wishes.unshift(item);
-    const result = await db.run(`UPDATE wishlist_lists SET wishes = :wishes, revision = revision + 1
-      WHERE id = :id AND owner = :owner AND deleted = 0 AND revision = :revision`, {
-      ':id': id, ':owner': user.id, ':revision': list.revision, ':wishes': JSON.stringify(wishes),
-    });
+    const result = await saveWishes(list, JSON.stringify(wishes));
     list = await ownList(id, user);
     if (result.rowsAffected) return presentList(list, user);
   }

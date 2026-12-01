@@ -131,6 +131,53 @@ test('HTTP API and SQLite persistence', async t => {
     await guest.json(path, 'GET', undefined, 404);
   });
 
+  await t.test('owner saves gift order, guests see it and stale saves preserve new changes', async () => {
+    const owner = client();
+    const guest = client();
+    const created = await owner.json<Wishlist>('/lists', 'POST', { copyDemo: true, demoId: 'example' }, 201);
+    const path = '/lists/' + created.id;
+    const ids = (list: Wishlist) => list.wishes.map(wish => wish.id);
+    const ifMatch = ids(created);
+    const wishIds = [...ifMatch].reverse();
+    const body = { wishIds, ifMatch };
+    const save = (order: unknown, status = 200) => owner.json<Wishlist>(path + '/order', 'PUT', order, status);
+    await guest.json(path + '/order', 'PUT', body, 403);
+    await owner.json('/lists/example/order', 'PUT', body, 403);
+    await owner.json(path + '/order', 'POST', body, 405);
+    for (const invalid of [null, [], {}, { wishIds }, { ...body, extra: 1 }, { ...body, ifMatch: 1 },
+      { ...body, wishIds: [1] }, { ...body, ifMatch: [ifMatch[0], ifMatch[0]] }, { ...body, wishIds: [wishIds[0], wishIds[0]] }]) {
+      await save(invalid, 400);
+    }
+    await save({ wishIds: wishIds.slice(1), ifMatch }, 409);
+    await save({ wishIds, ifMatch: [] }, 409);
+    await save({ wishIds: ['foreign'], ifMatch: ['foreign'] }, 409);
+    assert.deepEqual(ids(await owner.json<Wishlist>(path)), ifMatch);
+
+    const wishPath = path + '/wishes/' + wishIds[0];
+    const date = futureDate();
+    await Promise.all([
+      save(body),
+      guest.json(wishPath + '/reserve', 'PUT', { date }),
+      owner.json(wishPath, 'PATCH', { title: 'Новое название' }),
+    ]);
+    const retry = await save(body);
+    assert.deepEqual(ids(retry), wishIds);
+    assert.equal(retry.wishes[0].title, 'Новое название');
+    assert.equal(retry.wishes[0].date, date);
+    const shared = (await guest.json<HomeResponse>('/home?include=list&list=' + created.id)).selected!;
+    assert.deepEqual(ids(shared), wishIds);
+    assert.ok(shared.wishes[0].mine);
+    assert.deepEqual((await owner.json<HistoryResponse>(path + '/history')).events.map(event => event.type), ['list_view', 'reserve']);
+    await save({ wishIds: [...ifMatch.slice(1), ifMatch[0]], ifMatch }, 409);
+
+    const added = await owner.json<Wishlist>(path + '/wishes', 'POST', { title: 'Ещё один' });
+    assert.deepEqual(ids(added).slice(1), wishIds);
+    await save(body, 409);
+    await owner.json(wishPath, 'DELETE');
+    await save({ ifMatch: ids(added), wishIds: ids(added).reverse() }, 409);
+    assert.deepEqual(ids(await owner.json<Wishlist>(path)), ids(added).filter(id => id !== wishIds[0]));
+  });
+
   await t.test('image upload, content-addressed cache and private-address rejection', async () => {
     const owner = client();
     const reader = client();

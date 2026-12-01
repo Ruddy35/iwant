@@ -6,13 +6,13 @@ import { botUsername, getUser, uuidPattern } from './auth.ts';
 import { HttpError, readJson, send } from './http.ts';
 import {
   addWish, createList, deleteList, deleteWish, editList, editWish,
-  getList, getLists, ownList, recordWishVisit, reserveWish,
+  getList, getLists, ownList, recordWishVisit, reorderWishes, reserveWish,
 } from './lists.ts';
 import { getLinkPreview, savePreviewImage, uploadPreviewImage } from './previews.ts';
 
 const listIdPattern = `demo|example|${uuidPattern}`;
 const validListId = new RegExp(`^(?:${listIdPattern})$`);
-const listRoute = new RegExp(`^/api/lists/(${listIdPattern})(?:/(history)|/(wishes)(?:/([a-z0-9-]{1,36})(?:/(reserve|view|outbound))?)?)?$`);
+const listRoute = new RegExp(`^/api/lists/(${listIdPattern})(?:/(history|order)|/(wishes)(?:/([a-z0-9-]{1,36})(?:/(reserve|view|outbound))?)?)?$`);
 
 export async function routeApi(req: IncomingMessage, res: ServerResponse, path: string, search: URLSearchParams) {
   const user = getUser(req, res);
@@ -42,9 +42,11 @@ export async function routeApi(req: IncomingMessage, res: ServerResponse, path: 
   }
   const match = listRoute.exec(path);
   if (!match) throw new HttpError(404, 'Страница не найдена.');
-  const [, id, history, wishes, wishId, action] = match;
+  const [, id, section, wishes, wishId, action] = match;
 
-  if (history) {
+  if (section === 'order') {
+    if (method === 'PUT') return send(res, reorderWishes(id, user, await readJson(req, { maxBytes: 1024 * 1024 })));
+  } else if (section === 'history') {
     if (method === 'GET') {
       ownList(id, user);
       return send(res, getActivity(id, { before: search.get('before'), actor: search.get('actor') }));

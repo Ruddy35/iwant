@@ -17,7 +17,7 @@ db.exec(`
     id TEXT PRIMARY KEY, list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
     title TEXT NOT NULL, note TEXT NOT NULL, price TEXT NOT NULL, url TEXT NOT NULL,
     image TEXT NOT NULL, reserved_by TEXT, created INTEGER NOT NULL,
-    reservation_date TEXT NOT NULL DEFAULT ''
+    reservation_date TEXT NOT NULL DEFAULT '', sort_position INTEGER
   );
   CREATE TABLE IF NOT EXISTS activity (
     id INTEGER PRIMARY KEY, list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
@@ -47,5 +47,8 @@ transaction(() => {
   const columns = db.prepare('PRAGMA table_info(wishes)').all();
   if (!columns.some(column => column.name === 'reservation_date')) {
     db.exec("ALTER TABLE wishes ADD COLUMN reservation_date TEXT NOT NULL DEFAULT ''");
+  }
+  if (!columns.some(column => column.name === 'sort_position')) {
+    db.exec('ALTER TABLE wishes ADD COLUMN sort_position INTEGER');
   }
 });
