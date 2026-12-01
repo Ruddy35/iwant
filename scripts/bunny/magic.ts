@@ -43,7 +43,7 @@ export interface MagicInspection {
 const validationFields = [
   'name', 'runtimeType', 'rollingUpdateFailurePolicy', 'autoScaling', 'min', 'max', 'regionSettings',
   'allowedRegionIds', 'requiredRegionIds', 'maxAllowedRegions', 'containerTemplates', 'imageName',
-  'imageNamespace', 'imageTag', 'imageDigest', 'imageRegistryId', 'environmentVariables', 'value',
+  'imageNamespace', 'imageTag', 'imageDigest', 'imageRegistryId', 'imagePullPolicy', 'environmentVariables', 'value',
   'endpoints', 'displayName', 'cdn', 'isSslEnabled', 'portMappings', 'containerPort', 'exposedPort',
   'protocols', 'probes', 'readiness', 'httpGet', 'request', 'portNumber', 'path', 'response', 'expectedStatusCode',
 ];
@@ -301,7 +301,7 @@ export async function applyMagic(config: MagicConfig, release: MagicRelease, ins
     const created = await request<{id: string}>('/mc/apps', 'POST', {
       name: config.appName, runtimeType: 'shared', rollingUpdateFailurePolicy: 'rollback', autoScaling: {min: 1, max: 1},
       regionSettings: {allowedRegionIds: [config.region], requiredRegionIds: [config.region], maxAllowedRegions: 1},
-      containerTemplates: [{name: 'api', ...image, environmentVariables: variables, endpoints: [endpointRequest],
+      containerTemplates: [{name: 'api', ...image, imagePullPolicy: 'always', environmentVariables: variables, endpoints: [endpointRequest],
         probes: {readiness: {httpGet: {request: {portNumber: 8080, path: '/healthz'}, response: {expectedStatusCode: 'ok'}}}}}],
     });
     if (!created.id) throw new Error('Bunny did not return the created application ID. Inspect again before retrying.');
