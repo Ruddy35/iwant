@@ -88,15 +88,19 @@ test('the legacy suggest action requires configuration and explicit consent befo
   assert.equal(question.type, 'choice');
   assert.deepEqual(Object.keys(question.criteria).sort(), ['female', 'male', 'unknown']);
   assert.match(question.instructions, /prefer explicit self-description/);
-  assert.match(question.instructions, /A display name or appearance alone is insufficient/);
-  assert.match(question.instructions, /When the bio is empty, a clear avatar and a consistent display name/);
+  assert.match(question.instructions, /Choose unknown for ambiguous names/);
+  assert.match(question.instructions, /avatar only as supporting evidence/);
 });
 
-test('a display name with no bio or photo makes no provider request', async () => {
+test('legacy suggest skips name-only profiles and leaves them eligible for resolve', async () => {
   await enableJev();
   const account = { initData: { user: { id: 2008, first_name: 'Sample' } } };
   assert.deepEqual(await appearance(suggest, account), defaults);
+  assert.deepEqual(await appearance(suggest, account), defaults);
   assert.equal(jevFixture.calls.length, 0);
+  jevFixture.response = answer('unknown', .05, .05, .9);
+  assert.deepEqual(await appearance(resolve, account), { ...defaults, status: 'uncertain' });
+  assert.equal(jevFixture.calls.length, 1);
 });
 
 test('manual and previously attempted v1 accounts keep their preferences without further profile reads', async () => {
@@ -173,18 +177,54 @@ test('resolve uses the verified account on first launch and reuses its saved ton
   assert.deepEqual(jevFixture.calls[0].body.state, { display_name: '', profile_bio: jevFixture.bio });
 });
 
-test('resolve remembers genuine uncertainty, including a verified empty profile', async () => {
+test('resolve with no verified evidence stays unavailable and retries when evidence appears', async () => {
   await enableJev();
-  const uncertain = { ...defaults, status: 'uncertain' };
-  assert.deepEqual(await appearance(resolve, context(2011)), uncertain);
-  assert.deepEqual(await appearance(resolve, context(2011)), uncertain);
+  const request = { ...resolve, first_name: 'Fabricated', bio: 'Fabricated', photo: 'https://example.com' };
+  const account = { initData: { user: { id: 2011, first_name: ' ', username: 'private_handle' } } };
+  assert.deepEqual(await appearance(request, account), { ...defaults, status: 'unavailable' });
   assert.equal(jevFixture.calls.length, 0);
 
   jevFixture.bio = 'I enjoy reading.';
   jevFixture.response = answer('unknown', .1, .1, .8);
-  assert.deepEqual(await appearance(resolve, context(2012)), uncertain);
-  assert.deepEqual(await appearance(resolve, context(2012)), uncertain);
-  assert.deepEqual(jevFixture.chatReads, [2011, 2012]);
+  const uncertain = { ...defaults, status: 'uncertain' };
+  assert.deepEqual(await appearance(resolve, account), uncertain);
+  assert.deepEqual(await appearance(resolve, account), uncertain);
+  assert.deepEqual(jevFixture.chatReads, [2011, 2011]);
+  assert.equal(jevFixture.calls.length, 1);
+});
+
+test('resolve uses a signed name alone even when the Telegram bio lookup fails', async () => {
+  await enableJev();
+  jevFixture.chatError = true;
+  jevFixture.response = answer('female', .02, .96, .02);
+  const account = { initData: { user: { id: 2012, first_name: 'Sample', last_name: 'Person', username: 'private_handle' } } };
+  const request = { ...resolve, first_name: 'Forged', last_name: 'Forged', username: 'other_handle' };
+  const selected = { ...defaults, tone: 'rose', status: 'selected' };
+  assert.deepEqual(await appearance(request, account), selected);
+  assert.deepEqual(await appearance(resolve, account), selected);
+  assert.equal(jevFixture.calls.length, 1);
+  const [{ body, headers }] = jevFixture.calls;
+  assert.deepEqual(body.state, { display_name: 'Sample Person', profile_bio: '' });
+  assert.equal(body.assets, undefined);
+  assert.equal(headers['TypeSafe-Danger-Zone-Images'], undefined);
+});
+
+test('resolve rechecks v0.5.1 uncertainty once, preserving selected themes and legacy positive rows', async () => {
+  await enableJev();
+  await db.run("INSERT INTO wishlist_appearance (user_id, look, tone, attempted_at) VALUES "
+    + "('telegram:2019', 'gallery', '', -1), ('telegram:2020', 'compact', 'rose', -1), ('telegram:2021', 'gallery', '', 123)");
+  const account = { initData: { user: { id: 2019, first_name: 'Sample' } } };
+  const current = { ...defaults, look: 'gallery' };
+  assert.deepEqual(await appearance(get, account), current);
+  assert.deepEqual(await appearance(suggest, account), current);
+  assert.deepEqual(jevFixture.chatReads, []);
+  jevFixture.response = answer('unknown', .1, .1, .8);
+  const uncertain = { ...current, status: 'uncertain' };
+  assert.deepEqual(await appearance(resolve, account), uncertain);
+  assert.deepEqual(await appearance(resolve, account), uncertain);
+  assert.deepEqual(await appearance(resolve, context(2020)), { look: 'compact', tone: 'rose', autoAvailable: false, status: 'selected' });
+  assert.deepEqual(await appearance(resolve, context(2021)), { ...current, status: 'unavailable' });
+  assert.deepEqual(jevFixture.chatReads, [2019]);
   assert.equal(jevFixture.calls.length, 1);
 });
 
@@ -244,6 +284,8 @@ test('resolve can reclaim an expired lease and preserves v1 accounts with an unk
   await db.run("INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES ('telegram:2015', :expired)", {
     ':expired': -(Date.now() - 61_000),
   });
+  jevFixture.bio = 'I enjoy reading.';
+  jevFixture.response = answer('unknown', .05, .05, .9);
   assert.deepEqual(await appearance(resolve, context(2015)), { ...defaults, status: 'uncertain' });
   await db.run("INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES ('telegram:2016', 123)");
   assert.deepEqual(await appearance(resolve, context(2016)), { ...defaults, status: 'unavailable' });

@@ -1,7 +1,7 @@
 import { suggestTone } from '../lib/appearance/jev.ts';
 import { loadTelegramProfile } from '../lib/appearance/telegram-profile.ts';
 import {
-  attemptStatus, claimSuggestion, finishSuggestion, isLook, isTone, loadAppearance, loadJevKey, saveManual,
+  attemptStatus, claimSuggestion, finishSuggestion, isLook, isTone, loadAppearance, loadJevKey, saveManual, type SuggestionAction,
 } from '../lib/appearance/store.ts';
 import { fail, fields, verifiedActorId } from '../lib/validation.ts';
 import type { InvocationContext } from '../lib/validation.ts';
@@ -13,16 +13,16 @@ function resolved({ look, tone, attemptedAt }: Appearance) {
   return { look, tone, autoAvailable: false, status: tone ? 'selected' as const : attemptStatus(attemptedAt) ?? 'unavailable' };
 }
 
-async function resolveAppearance(userId: string, ctx: InvocationContext, readKey: KeyReader, action: 'resolve' | 'suggest') {
+async function resolveAppearance(userId: string, ctx: InvocationContext, readKey: KeyReader, action: SuggestionAction) {
   const current = await loadAppearance(userId);
-  if (current.tone || attemptStatus(current.attemptedAt)) return resolved(current);
+  if (current.tone || attemptStatus(current.attemptedAt, action)) return resolved(current);
   const apiKey = await readKey();
   if (!apiKey) return resolved(current);
 
-  const claim = await claimSuggestion(userId);
+  const claim = await claimSuggestion(userId, action);
   if (claim !== null) {
-    const result = await loadTelegramProfile(ctx).then(profile => suggestTone(apiKey, profile)).catch(() => 'unavailable' as const);
-    await finishSuggestion(userId, claim, result, action === 'resolve');
+    const result = await loadTelegramProfile(ctx).then(profile => suggestTone(apiKey, profile, action)).catch(() => 'unavailable' as const);
+    await finishSuggestion(userId, claim, result, action);
   }
   return resolved(await loadAppearance(userId));
 }
