@@ -58,6 +58,7 @@ jobs:
           OPERATION: ${{ inputs.operation }}
           PLAN_DIGEST: ${{ inputs.plan_digest }}
           BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+          BUNNY_ERROR_REPORT_PUBLIC_KEY: ${{ vars.BUNNY_ERROR_REPORT_PUBLIC_KEY }}
           BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
           BUNNY_DATABASE_TOKEN: ${{ secrets.BUNNY_DATABASE_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

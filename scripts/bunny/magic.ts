@@ -6,6 +6,7 @@ import {ensureDatabase, inspectDatabase, issueDatabaseToken} from './database.ts
 import type {AccountRequest, DatabaseConfig, DatabaseTarget} from './database.ts';
 import {configureEndpointCache, endpointOrigin, endpointRequest, inspectEndpointCache} from './magic-cache.ts';
 import type {Endpoint} from './magic-cache.ts';
+import {encryptReport, readReportBody} from './magic-error-report.ts';
 
 export interface MagicConfig extends DatabaseConfig {
   apiKey: string;
@@ -52,8 +53,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-async function validationDetails(res: Response) {
-  const problem: unknown = await res.json().catch(() => undefined);
+function validationDetails(problem: unknown) {
   if (!record(problem)) return '';
   const labels = new Set<string>();
   function addField(field: unknown) {
@@ -87,7 +87,19 @@ function account(config: MagicConfig): AccountRequest {
     });
     // A validation response can echo submitted environment variables or account secrets.
     if (!res.ok) {
-      const details = (res.status === 400 || res.status === 422) ? await validationDetails(res) : '';
+      let details = '';
+      if (res.status === 400 || res.status === 422) {
+        const publicKey = method === 'POST' && path === '/mc/apps' && process.env.BUNNY_ERROR_REPORT_PUBLIC_KEY;
+        if (publicKey) {
+          const raw = await readReportBody(res);
+          if (raw !== undefined) {
+            try {details = validationDetails(JSON.parse(raw));} catch { /* A provider error can be plain text. */ }
+            details += encryptReport(raw, publicKey, body, [config.apiKey, config.telegramBotToken, config.jevApiKey, config.databaseToken]);
+          }
+        } else {
+          details = validationDetails(await res.json().catch(() => undefined));
+        }
+      }
       const status = [res.status, STATUS_CODES[res.status]].filter(Boolean).join(' ');
       throw new Error(`Bunny ${method} ${path.split('?')[0]} returned HTTP ${status}${details}`);
     }
