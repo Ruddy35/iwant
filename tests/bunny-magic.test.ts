@@ -59,6 +59,7 @@ function fixture() {
     if (path === '/mc/apps' && method === 'GET') return result({items: state.app ? [state.app] : []});
     if (path === '/mc/apps' && method === 'POST') {
       const [template] = body.containerTemplates;
+      assert.equal(template.imagePullPolicy, 'always');
       assert.deepEqual(template.endpoints[0].cdn.portMappings, [{containerPort: 8080}]);
       state.app = {id: 'app-1', name: body.name, status: 'active', containerTemplates: [{...template, id: 'api-1', endpoints: [endpoint]}]};
       return result({id: state.app.id});
@@ -119,6 +120,7 @@ test('an image rollout preserves masked and unmanaged variables and settings', a
   const patches = requests.filter(r => r.method !== 'GET');
   assert.equal(patches.length, 1);
   assert.equal(patches[0].method, 'PATCH');
+  assert.equal(Object.hasOwn(patches[0].body as object, 'imagePullPolicy'), false);
   assert.equal(Object.hasOwn(patches[0].body as object, 'environmentVariables'), false);
   config.jevApiKey = 'changed-secret-value';
   await assert.rejects(inspectMagic(config, release), /Cannot preserve masked environment value CUSTOM_PASSWORD/);
@@ -182,13 +184,14 @@ test('create validation reports only recognized field names and error codes', as
         title: 'telegram-secret-value', detail: 'new-db-secret-value', code: 'VALIDATION_FAILED',
         errors: [
           {field: 'ContainerTemplates[0].Endpoints[0].Cdn.PortMappings[0].Protocols', message: 'account-secret-value'},
+          {field: 'containerTemplates[0].imagePullPolicy', message: 'The field ImagePullPolicy is invalid.'},
           {field: 'nested.arbitrary-secret-value', code: 'unrecognized-secret-value', message: 'jev-secret-value'},
         ],
       }, {status: 400, statusText: 'custom-secret-value'});
     }
     return original(url, init);
   };
-  await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request (validationFailed, protocols)'});
+  await assert.rejects(deploy(), {message: 'Bunny POST /mc/apps returned HTTP 400 Bad Request (validationFailed, protocols, imagePullPolicy)'});
 });
 
 test('opt-in create diagnostics encrypt the validation body after redacting submitted credentials', async t => {
