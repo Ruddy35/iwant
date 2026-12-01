@@ -1,4 +1,8 @@
-# Ключ JEV в Telegram Serverless
+# Ключ JEV
+
+В Bunny задайте секрет `JEV_API_KEY` в окружении `production` GitHub Actions и примените новый план. Workflow передаст ключ в переменную окружения контейнера. [Настройка Bunny](bunny.md#однократная-подготовка)
+
+## Архив настройки Telegram Serverless
 
 Для включения подбора в Telegram нужен API-ключ TypeSafe. Его можно выпустить в [консоли TypeSafe](https://console.typesafe.ai/). Учётные данные для развёртывания описаны в [инструкции релиза](release.md).
 

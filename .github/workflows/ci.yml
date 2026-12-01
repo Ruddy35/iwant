@@ -31,20 +31,25 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run test:cloud
-      - name: Exercise release and rollback guards
+      - run: npm run test:bunny
+      - name: Exercise legacy release and rollback guards
         run: node --test scripts/release.test.ts
-      - name: Build the release twice and compare bytes
+      - name: Build and check the API container
+        run: |
+          docker build --tag iwant-ci --build-arg IWANT_VERSION="$WISHLIST_RELEASE_VERSION" --build-arg IWANT_COMMIT="$WISHLIST_RELEASE_COMMIT" .
+          bash scripts/bunny/smoke-container.sh iwant-ci "$WISHLIST_RELEASE_VERSION" "$WISHLIST_RELEASE_COMMIT"
+      - name: Build the Bunny frontend twice and compare bytes
         run: |
           for attempt in 1 2; do
-            npm run build:cloud
-            python3 scripts/release-bundle.py pack "$RUNNER_TEMP/build-$attempt.tar.gz" "$WISHLIST_RELEASE_VERSION" "$WISHLIST_RELEASE_COMMIT"
+            npm run build:bunny
+            python3 scripts/release-bundle.py pack-static "$RUNNER_TEMP/build-$attempt.tar.gz" "$WISHLIST_RELEASE_VERSION" "$WISHLIST_RELEASE_COMMIT"
           done
           cmp "$RUNNER_TEMP/build-1.tar.gz" "$RUNNER_TEMP/build-2.tar.gz"
-          cp "$RUNNER_TEMP/build-1.tar.gz" "$RUNNER_TEMP/wishlist-cloud.tar.gz"
-          sha256sum "$RUNNER_TEMP/wishlist-cloud.tar.gz"
+          cp "$RUNNER_TEMP/build-1.tar.gz" "$RUNNER_TEMP/iwant-bunny-static.tar.gz"
+          sha256sum "$RUNNER_TEMP/iwant-bunny-static.tar.gz"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: wishlist-cloud
-          path: ${{ runner.temp }}/wishlist-cloud.tar.gz
+          name: iwant-bunny-static
+          path: ${{ runner.temp }}/iwant-bunny-static.tar.gz
           if-no-files-found: error
           retention-days: 7

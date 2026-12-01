@@ -1,23 +1,33 @@
 import { cloudBuild, serverlessCall } from './serverless.ts';
+import { bunnyBuild, telegramHeaders } from './api.ts';
 
 const ids = /^\/api\/previews\/images\/([a-f0-9]{64})$/;
 const cache = new Map<string, Promise<Blob>>();
 
 export function isPrivatePhoto(image: string) {
-  return cloudBuild && ids.test(image);
+  return (cloudBuild || bunnyBuild) && ids.test(image);
+}
+
+async function readPhoto(id: string) {
+  if (bunnyBuild) {
+    const response = await fetch(`/api/previews/images/${id}`, { headers: telegramHeaders() });
+    if (!response.ok) throw new Error('Фото недоступно.');
+    const image = await response.blob();
+    if (/^image\/(jpeg|png|webp|gif|avif)$/.test(image.type) && image.size <= 5 * 1024 * 1024) return image;
+    throw new Error('Неподдерживаемое изображение.');
+  }
+  const result = await serverlessCall<{ data: string; mediaType: string }>('wishlistPreview', { kind: 'read', id });
+  if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(result.mediaType) || result.data.length > 262_144) {
+    throw new Error('Неподдерживаемое изображение.');
+  }
+  const pixels = Uint8Array.from(atob(result.data), char => char.charCodeAt(0));
+  return new Blob([pixels], { type: result.mediaType });
 }
 
 function previewBlob(id: string) {
   const previous = cache.get(id);
   if (previous) return previous;
-  const task = serverlessCall<{ data: string; mediaType: string }>('wishlistPreview', { kind: 'read', id })
-    .then(result => {
-      if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(result.mediaType) || result.data.length > 262_144) {
-        throw new Error('Неподдерживаемое изображение.');
-      }
-      const pixels = Uint8Array.from(atob(result.data), char => char.charCodeAt(0));
-      return new Blob([pixels], { type: result.mediaType });
-    })
+  const task = readPhoto(id)
     .catch(error => {
       cache.delete(id);
       throw error;

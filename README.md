@@ -1,6 +1,6 @@
 # IWant
 
-Telegram Mini App для вишлистов. Клиентское SPA на Svelte, HTML, CSS и TypeScript собирается Vite. В Telegram клиент вызывает нативные Serverless endpoints. Встроенная SQLite хранит списки, брони, историю и фотографии.
+Telegram Mini App для вишлистов. Клиентское SPA на Svelte, HTML, CSS и TypeScript собирается Vite. В продакшене Bunny Storage и CDN отдают сайт, Magic Containers обслуживает API, Bunny Database хранит данные.
 
 ## Локальный запуск
 
@@ -14,22 +14,21 @@ npm start
 
 Приложение доступно на http://localhost:4174. Для разработки запусти `npm run dev:api` и `npm run dev` в двух терминалах. `server/` — HTTP-адаптер для локальной разработки и проверок. Его настройки описаны в [образце .env](.env.example).
 
-## Telegram Serverless
+## Bunny
 
 ```sh
-npm run build:cloud
+npm run build:bunny
 ```
 
-Команда создаёт статический сайт в `dist/`, включая `release.json`, и серверные модули в `tgcloud/`. Исходники серверных модулей остаются в `cloud/`. Для подтверждения личности клиента endpoints используют Telegram-контекст. Облачная сборка открывает личные списки из Telegram. [Документация Telegram](https://core.telegram.org/bots/serverless/)
-
-Порядок подключения бота, выпуска версии, миграции и отката описан в [инструкции релиза](docs/release.md). Выдача заранее заполненного списка и работа превью описаны в [руководстве по эксплуатации Telegram Serverless](docs/telegram-serverless.md).
+GitHub Actions выпускает статический архив и образ API. Отдельный workflow сравнивает состояние Bunny, показывает план и применяет его по digest. [Настройка Bunny, релиз, откат и импорт](docs/bunny.md)
 
 ## Структура
 
 - `src/app/` — запуск, навигация и восстановление после обновления.
 - `src/features/wishlists/`, `src/features/editor/`, `src/features/history/` — интерфейс и стили функций.
 - `src/platform/` — Telegram SDK и транспорт. `src/shared/` — общие компоненты и типы. `src/styles/` — базовые стили.
-- `cloud/` — endpoints Telegram, SQLite и серверная логика. `server/` — локальная разработка и тестирование.
+- `cloud/` — существующие SQL-модули и обработчики API. `server/bunny/` — рабочий HTTP-адаптер для Bunny. `server/` — локальный HTTP-адаптер.
+- `scripts/bunny/` — сравнение и настройка ресурсов Bunny, загрузка статики и проверка релиза.
 - `tests/` и `benchmarks/` — сценарии совместимости, браузерные проверки и замеры.
 
 ## Оформление
@@ -45,6 +44,7 @@ npx playwright install chromium
 npm run check
 npm test
 npm run test:cloud
+npm run test:bunny
 npm run build
 npm run benchmark -- --output /tmp/wishlist-benchmark.json
 ```
