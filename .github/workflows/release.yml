@@ -34,9 +34,10 @@ jobs:
   publish:
     needs: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
+      packages: write
     env:
       SHA: ${{ inputs.sha }}
       VERSION: ${{ inputs.version }}
@@ -47,8 +48,27 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: wishlist-cloud
+          name: iwant-bunny-static
           path: ${{ runner.temp }}/release
+      - name: Publish the API image and record its digest
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$SHA"
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'This version is already published.' >&2
+            exit 1
+          fi
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx build --platform linux/amd64 --push --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --build-arg IWANT_VERSION="$VERSION" --build-arg IWANT_COMMIT="$SHA" \
+            --tag "$image:v$VERSION" --metadata-file "$RUNNER_TEMP/image.json" .
+          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$RUNNER_TEMP/image.json")
+          jq -n --arg version "$VERSION" --arg commit "$SHA" --arg image "$image@$digest" \
+            '{version: $version, commit: $commit, image: $image}' > "$RUNNER_TEMP/release/iwant-bunny.json"
       - name: Publish checked artifact with a new tag
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,6 +90,6 @@ jobs:
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" > /dev/null
           fi
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$SHA"
-          gh release create "$tag" "$RUNNER_TEMP/release/wishlist-cloud.tar.gz" \
+          gh release create "$tag" "$RUNNER_TEMP/release/iwant-bunny-static.tar.gz" "$RUNNER_TEMP/release/iwant-bunny.json" \
             --verify-tag --title "v$VERSION" --generate-notes
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" --jq .immutable)" = true

@@ -1,4 +1,5 @@
 import { cloudBuild, serverlessCall } from '../../platform/serverless.ts';
+import { api, bunnyBuild } from '../../platform/api.ts';
 import { inTelegram, telegramInitData } from '../../platform/telegram.ts';
 
 export type Design = 'glam' | 'brut';
@@ -27,7 +28,7 @@ function storageSuffix() {
 const suffix = storageSuffix();
 const key = 'iwant:design' + suffix;
 const preview = new URLSearchParams(location.search).get('design');
-const cloudAccount = cloudBuild && inTelegram;
+const remoteAccount = (cloudBuild || bunnyBuild) && inTelegram;
 
 function readCache(): { design: Design | null; pending: boolean } {
   if (suffix !== null) {
@@ -49,7 +50,7 @@ function cache(design: Design, pending: boolean) {
 }
 
 const saved = readCache();
-export const initialDesign = isDesign(preview) ? preview : saved.design ?? (cloudAccount ? null : 'glam');
+export const initialDesign = isDesign(preview) ? preview : saved.design ?? (remoteAccount ? null : 'glam');
 
 export function applyDesign(design: Design) {
   const root = document.documentElement;
@@ -59,10 +60,13 @@ export function applyDesign(design: Design) {
   window.dispatchEvent(new Event('iwant:appearancechange'));
 }
 
-// Only a manual selection is written back. Reading a saved suggestion requires no profile access.
+function appearance<T>(body: object, signal: AbortSignal) {
+  return bunnyBuild ? api<T>('/appearance', 'POST', body, signal) : serverlessCall<T>('wishlistAppearance', body, signal);
+}
+
 async function syncManual(design: Design) {
   try {
-    await serverlessCall('wishlistAppearance', { action: 'set', look: 'gallery', tone: design === 'glam' ? 'rose' : 'blue' },
+    await appearance({ action: 'set', look: 'gallery', tone: design === 'glam' ? 'rose' : 'blue' },
       AbortSignal.timeout(8000));
     if (readCache().design === design) cache(design, false);
   } catch {
@@ -71,19 +75,19 @@ async function syncManual(design: Design) {
 }
 
 export function chooseDesign(design: Design) {
-  cache(design, cloudAccount);
+  cache(design, remoteAccount);
   applyDesign(design);
-  if (cloudAccount) void syncManual(design);
+  if (remoteAccount) void syncManual(design);
 }
 
 export async function resolveDesign(): Promise<Design | null> {
-  if (isDesign(preview) || !cloudAccount) return initialDesign;
+  if (isDesign(preview) || !remoteAccount) return initialDesign;
   if (saved.design && saved.pending) {
     void syncManual(saved.design);
     return saved.design;
   }
   try {
-    const result = await serverlessCall<{ tone: unknown }>('wishlistAppearance', { action: 'get' }, AbortSignal.timeout(8000));
+    const result = await appearance<{ tone: unknown }>({ action: 'get' }, AbortSignal.timeout(8000));
     const design = fromTone(result?.tone);
     if (design) {
       cache(design, false);

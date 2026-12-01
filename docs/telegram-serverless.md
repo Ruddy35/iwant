@@ -1,4 +1,6 @@
-# Эксплуатация Telegram Serverless
+# Архив Telegram Serverless
+
+Текущая выкладка описана в [руководстве IWant на Bunny](bunny.md).
 
 ## Первый выпуск
 

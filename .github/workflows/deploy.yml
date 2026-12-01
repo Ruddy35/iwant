@@ -1,41 +1,31 @@
-name: Deploy Telegram release
+name: Deploy IWant to Bunny
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: Operation
+      operation:
         type: choice
-        options: [deploy, rollback]
+        options: [plan, apply]
       tag:
-        description: Published release tag to activate (vMAJOR.MINOR.PATCH)
+        description: Immutable Bunny release tag (vMAJOR.MINOR.PATCH)
         type: string
         required: true
       sha:
         description: Full commit SHA of the target release
         type: string
         required: true
-      current:
-        description: Active release tag, or empty for a new bot
+      plan_digest:
+        description: Digest from the reviewed plan (required for apply)
         type: string
-        required: true
-      revision:
-        description: Expected numeric Telegram revision from tgcloud fetch
-        type: string
-        required: true
-      migration:
-        description: Database policy (expand permits reviewed additive changes)
-        type: choice
-        options: [clean, expand]
 permissions:
   contents: read
 concurrency:
-  group: telegram-production
+  group: bunny-production
   cancel-in-progress: false
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     environment: production
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
@@ -46,17 +36,41 @@ jobs:
         with:
           node-version: 22.23.5
           package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - name: Verify live state, deploy the stored artifact and check the result
+      - name: Verify the immutable release and registry access
         env:
-          TG_CLOUD_API_URL: https://cloud.telegram.org
           GH_TOKEN: ${{ github.token }}
-          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
-          TGCLOUD_APP_ID: ${{ vars.TGCLOUD_APP_ID }}
-          MODE: ${{ inputs.mode }}
           TARGET_TAG: ${{ inputs.tag }}
           TARGET_SHA: ${{ inputs.sha }}
-          CURRENT_TAG: ${{ inputs.current }}
-          EXPECTED_REVISION: ${{ inputs.revision }}
-          MIGRATION: ${{ inputs.migration }}
-        run: node scripts/release-deploy.ts
+          BUNNY_REGISTRY_ID: ${{ vars.BUNNY_REGISTRY_ID }}
+        run: |
+          [[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]]
+          python3 scripts/release-bundle.py download-bunny "$TARGET_TAG" "$RUNNER_TEMP/release" "$TARGET_SHA"
+          if [[ -z "$BUNNY_REGISTRY_ID" ]]; then
+            image=$(jq -er '.image' "$RUNNER_TEMP/release/iwant-bunny.json")
+            if ! docker manifest inspect "$image" >/dev/null; then
+              echo 'The release image must be public in GHCR, or configure a registry in Bunny.' >&2
+              exit 1
+            fi
+          fi
+      - name: Plan or apply Bunny configuration and release
+        env:
+          OPERATION: ${{ inputs.operation }}
+          PLAN_DIGEST: ${{ inputs.plan_digest }}
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+          BUNNY_STORAGE_PASSWORD: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
+          BUNNY_DATABASE_TOKEN: ${{ secrets.BUNNY_DATABASE_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          JEV_API_KEY: ${{ secrets.JEV_API_KEY }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+          BUNNY_PULL_ZONE_ID: ${{ vars.BUNNY_PULL_ZONE_ID }}
+          BUNNY_STORAGE_ZONE_ID: ${{ vars.BUNNY_STORAGE_ZONE_ID }}
+          BUNNY_PUBLIC_URL: ${{ vars.BUNNY_PUBLIC_URL }}
+          BUNNY_REGION: ${{ vars.BUNNY_REGION }}
+          BUNNY_APP_ID: ${{ vars.BUNNY_APP_ID }}
+          BUNNY_APP_NAME: ${{ vars.BUNNY_APP_NAME }}
+          BUNNY_REGISTRY_ID: ${{ vars.BUNNY_REGISTRY_ID }}
+          BUNNY_DATABASE_ID: ${{ vars.BUNNY_DATABASE_ID }}
+          BUNNY_DATABASE_NAME: ${{ vars.BUNNY_DATABASE_NAME }}
+          BUNNY_DATABASE_REGION: ${{ vars.BUNNY_DATABASE_REGION }}
+          BUNNY_DATABASE_STORAGE_REGION: ${{ vars.BUNNY_DATABASE_STORAGE_REGION }}
+        run: node scripts/bunny/deploy.ts "$OPERATION" "$RUNNER_TEMP/release" "$PLAN_DIGEST"

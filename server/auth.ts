@@ -13,22 +13,21 @@ export interface UserIdentity {
   label: string;
 }
 
-function getTelegramUser(initData: string, key: Buffer): UserIdentity | null {
+export function verifiedTelegramUser(initData: string | string[] | undefined) {
+  if (typeof initData !== 'string' || !telegramKey) return null;
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
-  if (!hash || !/^[a-f\d]{64}$/.test(hash)) return null;
+  if (!hash || !/^[a-f\d]{64}$/.test(hash) || new Set(params.keys()).size !== params.size) return null;
   params.delete('hash');
   params.sort();
   const data = [...params].map(([key, value]) => `${key}=${value}`).join('\n');
-  const signature = createHmac('sha256', key).update(data).digest();
+  const signature = createHmac('sha256', telegramKey).update(data).digest();
   const age = Math.floor(Date.now() / 1000) - Number(params.get('auth_date'));
   if (!timingSafeEqual(signature, Buffer.from(hash, 'hex')) || !Number.isFinite(age) || age < -60 || age > 86400) return null;
   try {
     const { id, first_name, last_name, username } = JSON.parse(params.get('user') || 'null') as Record<string, unknown>;
     if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return null;
-    const name = [first_name, last_name].filter(value => typeof value === 'string').join(' ').trim();
-    const handle = typeof username === 'string' && username ? `@${username}` : '';
-    return { id: `telegram:${id}`, label: (name || handle || 'Пользователь Telegram').slice(0, 120) };
+    return { id, first_name, last_name, username };
   } catch {
     return null;
   }
@@ -39,9 +38,11 @@ const sessionCookie = new RegExp(`(?:^|;\\s*)wishlist_session=(${uuidPattern})(?
 export function getUser(req: IncomingMessage, res: ServerResponse): UserIdentity {
   const initData = req.headers['x-telegram-init-data'];
   if (initData && telegramKey) {
-    const user = typeof initData === 'string' ? getTelegramUser(initData, telegramKey) : null;
+    const user = verifiedTelegramUser(initData);
     if (!user) throw new HttpError(401, 'Не удалось подтвердить вход. Открой приложение заново в Telegram.');
-    return user;
+    const name = [user.first_name, user.last_name].filter(value => typeof value === 'string').join(' ').trim();
+    const handle = typeof user.username === 'string' && user.username ? `@${user.username}` : '';
+    return { id: `telegram:${user.id}`, label: (name || handle || 'Пользователь Telegram').slice(0, 120) };
   }
   let id = req.headers.cookie?.match(sessionCookie)?.[1];
   if (!id) {
