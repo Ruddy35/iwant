@@ -114,7 +114,7 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
 
   jevFixture.bio = 'Собираю идеи для подарков.';
   jevFixture.response = {
-    answers: { profile: { type: 'choice', choice: 'unknown', probabilities: { male: .01, female: .01, unknown: .98 }, confidence: .9 } },
+    answers: { profile: { type: 'choice', choice: 'female', probabilities: { male: .5, female: .5 }, confidence: .9 } },
   };
   const guest = await browser.newContext({ viewport: { width: 320, height: 640 } });
   await bridge(guest, 502, fixtureCall(502));
@@ -186,7 +186,7 @@ test('built Telegram SPA uses API v1 for wishlists, private photos, owner histor
 
   jevFixture.bio = 'I am a man.';
   jevFixture.response = {
-    answers: { profile: { type: 'choice', choice: 'male', probabilities: { male: .97, female: .01, unknown: .02 }, confidence: .93 } },
+    answers: { profile: { type: 'choice', choice: 'male', probabilities: { male: .501, female: .499 }, confidence: .01 } },
   };
   const newcomer = await browser.newContext();
   await bridge(newcomer, 503, fixtureCall(503));

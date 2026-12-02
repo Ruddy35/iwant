@@ -126,7 +126,7 @@ test('Bunny HTTP preserves signed v1 lists, reservations, history, private photo
     if (body.assets) jevPhotos.push(body.assets[body.state.profile_avatar].data_base64);
     upstream.push(new Headers(init?.headers).get('Authorization') || '');
     return Response.json({ answers: { profile: {
-      type: 'choice', choice: 'female', confidence: .8, probabilities: { male: .02, female: .96, unknown: .02 },
+      type: 'choice', choice: 'female', confidence: .01, probabilities: { male: .499, female: .501 },
     } } });
   });
   process.env.JEV_API_KEY = 'test-jev-key';
