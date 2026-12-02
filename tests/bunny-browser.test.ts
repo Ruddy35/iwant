@@ -27,7 +27,7 @@ test('the Bunny SPA uses signed same-origin API traffic and loads private pictur
   await mockTelegram(context, { platform: 'web', id: seedTelegramId, start: '', version: '6.0' });
   await context.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
-    if (route.request().headers()['x-telegram-init-data']) signedCalls.push(path);
+    if (route.request().headers()['x-telegram-init-data'] === launchData) signedCalls.push(path);
     if (path === '/api/appearance') {
       assert.deepEqual(route.request().postDataJSON(), { action: 'resolve' });
       return route.fulfill({ json: { look: 'editorial', tone: 'blue', autoAvailable: false, status: 'selected' } });
@@ -40,16 +40,17 @@ test('the Bunny SPA uses signed same-origin API traffic and loads private pictur
   await page.getByRole('heading', { name: 'Вишлист Bunny', exact: true }).waitFor();
   await page.waitForFunction(() => document.documentElement.dataset.design === 'brut');
   assert.equal(await page.getByRole('dialog').count(), 0);
-  const image = page.locator('.wish-card img');
+  const image = page.locator('.gifts img');
   await image.waitFor();
   assert.match(await image.getAttribute('src') || '', /^blob:/);
   await image.evaluate((element: HTMLImageElement) => element.decode());
   assert.equal(await image.evaluate((element: HTMLImageElement) => element.naturalWidth > 0), true);
   for (const path of [picture, '/api/home', '/api/appearance']) assert.ok(signedCalls.includes(path), path);
 
-  await page.getByRole('button', { name: 'Подарок с фото', exact: true }).click();
-  const details = page.getByRole('dialog', { name: 'Подарок с фото' });
-  await details.getByRole('button', { name: 'Назад к списку' }).click();
+  await page.getByRole('link', { name: /Подарок с фото/ }).click();
+  const details = page.getByRole('heading', { name: 'Подарок с фото', exact: true });
+  await details.waitFor();
+  await page.getByRole('button', { name: /Назад/ }).click();
   await details.waitFor({ state: 'hidden' });
   await page.getByRole('heading', { name: 'Вишлист Bunny', exact: true }).waitFor();
 });

@@ -1,185 +1,184 @@
 <script lang="ts">
-  import './dialog.css';
-  import Icon from '../../shared/Icon.svelte';
-  import WishPhoto from '../wishlists/WishPhoto.svelte';
-  import WishOrder from './WishOrder.svelte';
-  import PreviewEditor from './PreviewEditor.svelte';
-  import { formatDate } from '../../shared/format.ts';
-
-  import type { EditorForm, ModalType, Wish, Wishlist } from '../../shared/types.ts';
+  import { onMount } from 'svelte';
+  import { haptic, inTelegram, telegram } from '../../platform/telegram.ts';
+  import { countLabel, localDate } from '../../shared/format.ts';
+  import type { Wishlist, Wish } from '../../shared/types.ts';
+  import EditorNotice from './EditorNotice.svelte';
 
   interface Props {
-    dialog: HTMLDialogElement | null;
-    modal: ModalType | '';
-    editing: Wishlist | Wish | null;
-    order: Wish[];
-    orderChanged: boolean;
-    form: EditorForm;
-    formError: string;
-    saving: boolean;
-    imageBusy: boolean;
-    hasNativeBack: boolean;
+    type: 'share' | 'reserve' | 'deleteWish' | 'deleteList';
+    list: Wishlist;
+    wish: Wish | null;
+    date?: string;
     shareLink: string;
-    listTitle: string;
-    notice: string;
-    today: string;
+    error: string;
+    saving: boolean;
     onDismiss: () => void;
-    onClose: () => void;
     onSave: (event: SubmitEvent) => void;
-    onOpen: (type: ModalType, item?: Wishlist | Wish) => void;
-    onCopyLink: (input: HTMLInputElement) => void;
-    onSendLink: () => void;
-    onOutbound: (event: MouseEvent, wish: Wish) => void;
-    editable: boolean;
-    demo: boolean;
+    notify: (message: string) => void;
   }
 
-  let {
-    dialog = $bindable(null), modal, editing, order = $bindable(), orderChanged, form = $bindable(), formError, saving,
-    imageBusy = $bindable(false), hasNativeBack, shareLink, listTitle, notice, today, onDismiss, onClose, onSave, onOpen, onCopyLink,
-    onSendLink, onOutbound, editable, demo,
-  }: Props = $props();
-
-  let shareInput = $state<HTMLInputElement | null>(null);
-  const isEditor = $derived(modal === 'list' || modal === 'wish');
-  $effect(() => {
-    const viewport = window.visualViewport;
-    const element = dialog;
-    if (!modal || !viewport || !element) return;
-    // Mobile keyboards can resize or pan only the visual viewport.
-    const updateBounds = () => {
-      element.style.setProperty('--dialog-height', viewport.height + 'px');
-      element.style.setProperty('--dialog-top', viewport.offsetTop + 'px');
-    };
-    updateBounds();
-    viewport.addEventListener('resize', updateBounds);
-    viewport.addEventListener('scroll', updateBounds);
-    return () => {
-      viewport.removeEventListener('resize', updateBounds);
-      viewport.removeEventListener('scroll', updateBounds);
-    };
-  });
-  const deleting = $derived(modal === 'deleteList' || modal === 'deleteWish');
-  const wish = $derived(editing && 'price' in editing ? editing : null);
-  const showReservation = $derived(wish && (demo || !wish.reserved || wish.mine));
-  const cancelling = $derived(modal === 'reserve' && Boolean(wish?.mine));
+  let { type, list, wish, date = $bindable(), shareLink, error, saving, onDismiss, onSave, notify }: Props = $props();
+  let dialog: HTMLDialogElement;
+  let urlInput = $state<HTMLInputElement>();
+  let dateInput = $state<HTMLInputElement>();
+  let today = $state(localDate());
+  let dateError = $state('');
+  let copyState = $state<'idle' | 'copied' | 'manual'>('idle');
+  let copyTimer: ReturnType<typeof setTimeout>;
+  const cancelBooking = $derived(type === 'reserve' && wish?.mine);
+  const book = $derived(type === 'reserve' && !cancelBooking);
   const title = $derived.by(() => {
-    switch (modal) {
-      case 'list': return editing ? 'Редактировать список' : 'Новый список';
-      case 'wish': return editing ? 'Редактировать желание' : 'Новое желание';
-      case 'order': return 'Порядок подарков';
-      case 'share': return 'Поделиться списком';
-      case 'details': return editing?.title;
-      case 'reserve': return cancelling ? 'Снять бронь?' : 'Забронировать подарок';
-      case 'deleteList': return 'Удалить список?';
-      case 'deleteWish': return 'Удалить желание?';
-      default: return '';
-    }
+    if (type === 'share') return list.editable ? 'Поделиться списком' : 'Переслать список';
+    if (type === 'deleteList') return 'Удалить «' + list.title + '»?';
+    if (type === 'deleteWish') return 'Удалить желание?';
+    return cancelBooking ? 'Снять бронь?' : 'Забронировать подарок?';
   });
+  const description = $derived.by(() => {
+    if (type === 'share') return list.editable ? 'По ссылке друзья откроют список в Telegram и смогут забронировать подарок.' : 'Ссылка откроет этот вишлист в Telegram.';
+    if (type === 'deleteList') return list.wishes.length
+      ? 'Вместе со списком удалятся ' + countLabel(list.wishes.length) + ', брони гостей и история. Вернуть не получится.'
+      : 'Список пустой, удалится только он.';
+    const name = '«' + wish?.title + '»';
+    if (type === 'deleteWish') return name + ' исчезнет из списка' + (wish?.reserved ? ', а бронь гостя снимется' : '') + '. Вернуть не получится.';
+    return cancelBooking
+      ? name + ' снова станет свободным, и его сможет выбрать кто-то другой.'
+      : name + ' станет занятым. Другие гости не увидят, кто его выбрал.';
+  });
+  const submitLabel = $derived.by(() => {
+    if (book) return saving ? 'Бронируем…' : 'Забронировать';
+    if (cancelBooking) return saving ? 'Снимаем…' : 'Снять бронь';
+    if (saving) return 'Удаляем…';
+    if (type === 'deleteList') return list.wishes.length ? 'Удалить список и желания' : 'Удалить список';
+    return 'Удалить';
+  });
+
+  onMount(() => {
+    dialog.showModal();
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      if (!viewport) return;
+      dialog.style.setProperty('--sheet-height', viewport.height + 'px');
+      dialog.style.setProperty('--sheet-top', viewport.offsetTop + 'px');
+    };
+    updateViewport();
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    return () => {
+      clearTimeout(copyTimer);
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      dialog?.close();
+    };
+  });
+
+  $effect(() => {
+    if (!book) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const updateToday = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      today = localDate(now);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(updateToday, midnight.getTime() - now.getTime());
+    };
+    updateToday();
+    document.addEventListener('visibilitychange', updateToday);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', updateToday);
+    };
+  });
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (type === 'share') return;
+    if (book && (dateInput?.validity.badInput || date && (date < localDate() || date > '9999-12-31'))) {
+      dateError = 'Выбери сегодняшнюю или будущую дату';
+      dateInput?.focus();
+      return;
+    }
+    onSave(event);
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(shareLink);
+    } catch {
+      if (!dialog?.open || !urlInput) return;
+      urlInput.focus();
+      urlInput.select();
+      try {
+        if (!document.execCommand('copy')) { copyState = 'manual'; return; }
+      } catch {
+        copyState = 'manual';
+        return;
+      }
+    }
+    if (!dialog?.open) return;
+    copyState = 'copied';
+    notify('Ссылка скопирована');
+    haptic();
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => copyState = 'idle', 2200);
+  }
+
+  function sendLink() {
+    const url = `https://t.me/share/url?url=${encodeURIComponent(shareLink)}&text=${encodeURIComponent(list.title)}`;
+    if (inTelegram && telegram?.openTelegramLink) telegram.openTelegramLink(url);
+    else window.open(url, '_blank', 'noopener,noreferrer');
+  }
 </script>
 
-<dialog class="action-dialog" class:editor-screen={isEditor || modal === 'order' || modal === 'details'} bind:this={dialog} aria-labelledby="dialog-title"
-  onclose={() => { imageBusy = false; onClose(); }} oncancel={(event) => { if (saving || imageBusy) event.preventDefault(); }}>
-  {#if modal !== 'details'}
-    <header class="dialog-head">
-      <div>
-        {#if isEditor || modal === 'order'}
-          <p class="dialog-eyebrow">{modal === 'list' && !editing ? 'Мои списки' : listTitle}</p>
-        {/if}
-        <h2 id="dialog-title">{title}</h2>
+<dialog bind:this={dialog} class="scrim dialog-scrim" aria-labelledby="sheet-title" aria-describedby="sheet-description"
+  oncancel={(event) => { event.preventDefault(); onDismiss(); }}
+  onclick={(event) => { if (event.currentTarget === event.target) onDismiss(); }}>
+  <form class="sheet" novalidate onsubmit={submit}>
+    <h2 id="sheet-title" tabindex="-1">{title}</h2>
+    <p id="sheet-description">{description}</p>
+    {#if book}
+      <div class="field">
+        <label for="b-date">Когда подаришь <span class="opt">· необязательно</span></label>
+        <input class="input" type="date" id="b-date" min={today} max="9999-12-31" bind:this={dateInput} bind:value={date}
+          disabled={saving} aria-invalid={!!dateError} aria-describedby="date-help" oninput={() => dateError = ''} />
+        {#if dateError}<span class="err" id="date-help" role="alert">{dateError}</span>
+        {:else}<span class="hint" id="date-help">Сегодня или позже. Дату увидите только ты и владелец списка.</span>{/if}
       </div>
-      <button type="button" class="button outline close-modal" aria-label="Закрыть" onclick={onDismiss} disabled={saving || imageBusy}><Icon name="close" /></button>
-    </header>
-  {/if}
-
-  {#if modal === 'share'}
-    <div class="dialog-body">
-      <p class="confirm-copy">По ссылке друзья откроют «{listTitle}» в Telegram{editable ? ' и смогут забронировать подарок' : ''}.</p>
-      <label>Ссылка для друзей<input readonly value={shareLink} bind:this={shareInput} /></label>
-      <div class="dialog-actions sheet-actions">
-        <button class="button primary" onclick={onSendLink}><Icon name="send" size={17} /> В Telegram</button>
-        <button class="button outline" onclick={() => { if (shareInput) onCopyLink(shareInput); }}><Icon name="copy" size={17} /> Копировать</button>
+    {:else if type === 'share'}
+      <div class="field">
+        <label for="s-url">Ссылка на список</label>
+        <input class="input" id="s-url" readonly value={shareLink} bind:this={urlInput} onfocus={(event) => event.currentTarget.select()} />
+        {#if copyState === 'manual'}<span class="hint" role="status">Скопировать не вышло. Ссылка выделена — скопируй её вручную.</span>{/if}
       </div>
-      {#if notice}<p class="dialog-notice" role="status">{notice}</p>{/if}
-    </div>
-  {:else if modal === 'details' && wish}
-    <div class="dialog-body wish-details" tabindex="-1">
-      <article class="details-card">
-        <div class="wish-image details-photo" class:empty-photo={!wish.image}>
-          <WishPhoto image={wish.image} loading="eager" />
-          {#if !wish.image}<span>Нет фото</span>{/if}
-        </div>
-        <div class="details-copy">
-          <p class="booking-state" class:taken={wish.reserved} class:mine={wish.mine}>{wish.mine ? 'Твоя бронь' : wish.reserved ? 'В брони' : 'Свободно'}</p>
-          <h2 id="dialog-title">{title}</h2>
-          <dl class="details-fields">
-            {#if wish.price}<div><dt>Цена</dt><dd class="detail-price">{wish.price}</dd></div>{/if}
-            {#if wish.note}<div><dt>Заметка</dt><dd>{wish.note}</dd></div>{/if}
-            {#if wish.date}<div><dt>Дата подарка</dt><dd><time datetime={wish.date}>{formatDate(wish.date)}</time></dd></div>{/if}
-            {#if wish.url}
-              <div><dt>Магазин</dt><dd><a class="shop-link" href={wish.url} target="_blank" rel="noopener noreferrer" onclick={(event) => onOutbound(event, wish)}>Открыть <Icon name="link" size={15} /></a></dd></div>
-            {/if}
-          </dl>
-        </div>
-      </article>
-    </div>
-    {#if !hasNativeBack || editable || showReservation}
-      <footer class="form-footer detail-actions">
-        {#if editable}
-          <button class="button primary" onclick={() => onOpen('wish', wish)}><Icon name="edit" size={17} /> Редактировать</button>
-        {:else if showReservation}
-          {#if demo}<p class="dialog-notice">Бронь доступна в личных списках.</p>{/if}
-          <button class="button" class:primary={!wish.mine} class:outline={wish.mine} disabled={demo} onclick={() => onOpen('reserve', wish)}>{wish.mine ? 'Снять бронь' : 'Забронировать'}</button>
-        {/if}
-        {#if !hasNativeBack}
-          <button type="button" class="button outline" onclick={onDismiss}>Назад к списку</button>
-        {/if}
-      </footer>
     {/if}
-  {:else if modal}
-    <form class="action-form" onsubmit={(event) => { if (imageBusy) event.preventDefault(); else onSave(event); }}>
-      <fieldset class="dialog-body form-fields" disabled={saving}>
-        {#if isEditor}
-          {#if modal === 'wish'}
-            <PreviewEditor bind:form originalUrl={wish?.url} bind:busy={imageBusy} />
-          {/if}
-          <label>Название<input required maxlength={modal === 'list' ? 72 : 120} placeholder={modal === 'list' ? 'Например, День рождения' : 'Что хочется'} bind:value={form.title} /></label>
-          {#if modal === 'wish'}
-            <label><span>Цена <span class="field-option" aria-hidden="true">· необязательно</span></span><input aria-label="Цена" maxlength="48" placeholder="Например, 4 500 ₽" bind:value={form.price} /></label>
-          {/if}
-          <label><span>Заметка <span class="field-option" aria-hidden="true">· необязательно</span></span><textarea aria-label="Заметка" rows="3" maxlength={modal === 'list' ? 240 : 600} placeholder={modal === 'list' ? 'Подсказка для друзей' : 'Размер, цвет, где купить'} bind:value={form.note}></textarea></label>
-          {#if editing}
-            <button class="text-button destructive delete-item" type="button" onclick={() => onOpen(modal === 'list' ? 'deleteList' : 'deleteWish', editing)} disabled={saving || imageBusy}>Удалить</button>
-          {/if}
-        {:else if modal === 'order'}
-          <WishOrder bind:wishes={order} />
-        {:else if modal === 'reserve' && wish}
-          <p class="confirm-copy">{cancelling ? '«' + wish.title + '» снова станет свободным, и его сможет выбрать другой гость.' : '«' + wish.title + '» станет занятым. Другие гости не увидят, кто его выбрал.'}</p>
-          {#if !cancelling}
-            <label><span>Дата подарка <span class="field-option" aria-hidden="true">· необязательно</span></span><input aria-label="Дата подарка" type="date" min={today} max="9999-12-31" aria-describedby="optional-date" bind:value={form.date} /></label>
-            <span id="optional-date" class="field-hint">Сегодня или позже. Дату увидите только ты и владелец списка.</span>
-          {/if}
-        {:else}
-          <p class="confirm-copy">{modal === 'deleteList' ? 'Вместе со списком «' + editing?.title + '» удалятся желания, брони и история.' : '«' + editing?.title + '» исчезнет из списка.'} Вернуть не получится.</p>
-        {/if}
-      </fieldset>
-      <div class="form-footer">
-        {#if formError}<p class="form-error" role="alert">{formError}</p>{/if}
-        <div class="dialog-actions" class:sheet-actions={!isEditor && modal !== 'order'}>
-          {#if deleting || cancelling}
-            <button type="submit" class="button danger" disabled={saving}>{cancelling ? 'Снять бронь' : 'Удалить'}</button>
-            <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
-          {:else if modal === 'reserve'}
-            <button type="submit" class="button primary" disabled={saving}>{saving ? 'Бронируем…' : 'Забронировать'}</button>
-            <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
-          {:else}
-            {#if modal === 'order'}
-              <button type="button" class="button outline" onclick={onDismiss} disabled={saving}>Отмена</button>
-            {/if}
-            <button class="button primary save" type="submit" disabled={saving || imageBusy || modal === 'order' && !orderChanged}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
-          {/if}
-        </div>
-      </div>
-    </form>
-  {/if}
+    {#if error}<EditorNotice message={error} alert />{/if}
+    <div class="sheet__actions">
+      {#if type === 'share'}
+        <button type="button" class="btn btn--block btn--primary btn--lg" onclick={sendLink}>Отправить в чат</button>
+        <button type="button" class="btn btn--block btn--secondary" onclick={copyLink}>{copyState === 'copied' ? 'Скопировано ✓' : 'Скопировать ссылку'}</button>
+        <button type="button" class="btn btn--block btn--text" onclick={onDismiss}>Готово</button>
+      {:else}
+        <button type="submit" class="btn btn--block btn--lg" class:btn--primary={book} class:btn--danger={!book} disabled={saving} aria-busy={saving}>{submitLabel}</button>
+        <button type="button" class="btn btn--block btn--secondary" onclick={onDismiss} disabled={saving}>{book ? 'Отмена' : cancelBooking ? 'Оставить за мной' : 'Оставить'}</button>
+      {/if}
+    </div>
+  </form>
 </dialog>
+
+<style>
+  .dialog-scrim {
+    top: var(--sheet-top, 0px);
+    bottom: auto;
+    width: 100%;
+    max-width: none;
+    height: var(--sheet-height, 100dvh);
+    max-height: 100dvh;
+    margin: 0;
+    padding-inline: 0;
+    padding-bottom: 0;
+    border: 0;
+    color: inherit;
+  }
+  .dialog-scrim::backdrop { background: transparent; }
+  .dialog-scrim:not([open]) { display: none; }
+</style>

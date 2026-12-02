@@ -26,7 +26,9 @@ const selectWish = db.prepare(`
   FROM wishes WHERE list_id = ? AND id = ?
 `);
 const selectLists = db.prepare(`
-  SELECT id, title, note, (SELECT COUNT(*) FROM wishes WHERE list_id = lists.id) AS count
+  SELECT id, title, note, (SELECT COUNT(*) FROM wishes WHERE list_id = lists.id) AS count,
+    COALESCE((SELECT image FROM wishes WHERE list_id = lists.id AND image <> ''
+      ORDER BY sort_position ASC NULLS FIRST, created DESC, rowid DESC LIMIT 1), '') AS cover
   FROM lists WHERE owner = ? ORDER BY created DESC, rowid DESC
 `);
 const selectListWishes = db.prepare(`

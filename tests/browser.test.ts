@@ -16,9 +16,25 @@ function heading(page: Page, name: string) {
   return page.getByRole('heading', { name, exact: true }).first().waitFor();
 }
 
+function editor(page: Page) {
+  return page.locator('form#editor-form');
+}
+
+function gift(page: Page, title: string) {
+  return page.getByRole('list', { name: 'Желания' }).getByRole('listitem').filter({
+    has: page.getByText(title, { exact: true }),
+  });
+}
+
+async function openGift(page: Page, title: string) {
+  await gift(page, title).getByRole('link').click();
+  await heading(page, title);
+}
+
 async function assertFits(page: Page) {
-  const sizes = await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, document.body.scrollWidth]);
-  assert.ok(sizes.slice(1).every(width => width <= sizes[0] + 1), `Horizontal overflow: ${sizes.join(', ')}`);
+  const widths = await page.evaluate(() => [document.documentElement, document.body, document.querySelector('.viewport')]
+    .filter(element => element !== null).map(element => [element.clientWidth, element.scrollWidth]));
+  assert.ok(widths.every(([available, content]) => content <= available + 1), `Horizontal overflow: ${JSON.stringify(widths)}`);
 }
 
 function telegramUrl(origin: string, id: number, start = 'list_demo') {
@@ -65,10 +81,21 @@ test('production SPA and Telegram integration in Chromium', async t => {
       assert.equal(created.status(), 201);
       const { id } = await created.json() as Wishlist;
       await page.goto(origin + '/?view=lists');
-      const examples = page.getByRole('list', { name: 'Примеры вишлистов' });
-      await examples.getByRole('button', { name: /На день рождения/ }).waitFor();
-      assert.equal(await examples.getByText(title, { exact: true }).count(), 0);
-      await page.getByRole('list', { name: 'Личные списки' }).getByText(title, { exact: true }).click();
+      await heading(page, 'Мои списки');
+      const personal = page.getByRole('list', { name: 'Личные списки' });
+      const example = page.getByRole('link', { name: /Посмотреть пример/ });
+      assert.equal(await example.getAttribute('href'), '?list=example');
+      assert.equal(await personal.locator('a[href="?list=demo"]').count(), 0);
+      await example.click();
+      await heading(page, 'Новоселье');
+      await button(page, 'Скопировать в мои списки').click();
+      await button(page, 'Добавить желание').waitFor();
+      const copiedId = new URL(page.url()).searchParams.get('list');
+      assert.ok(copiedId && copiedId !== 'example');
+      assert.equal(await page.getByRole('list', { name: 'Желания' }).getByRole('listitem').count(), 5);
+      await page.goBack();
+      await personal.getByRole('link', { name: /Новоселье/ }).waitFor();
+      await personal.getByRole('link', { name: new RegExp(title) }).click();
       await heading(page, title);
       assert.equal(new URL(page.url()).searchParams.get('list'), id);
     } finally {
@@ -77,11 +104,12 @@ test('production SPA and Telegram integration in Chromium', async t => {
   });
 
   await t.test('desktop owner and 320px guest: create, share, book, cancel, filter history', async () => {
-    const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 880 } });
+    const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 880 }, permissions: ['clipboard-read', 'clipboard-write'] });
     const guestContext = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+    const secondGuestContext = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     try {
       let sdkRequests = 0;
-      for (const context of [ownerContext, guestContext]) {
+      for (const context of [ownerContext, guestContext, secondGuestContext]) {
         await context.route('https://telegram.org/js/telegram-web-app.js*', route => {
           sdkRequests++;
           return route.abort();
@@ -93,40 +121,53 @@ test('production SPA and Telegram integration in Chromium', async t => {
       await ownerContext.route('**/api/previews', route => route.fulfill({ json: { title: '', description: '', image: '' } }));
       const owner = await ownerContext.newPage();
       const guest = await guestContext.newPage();
+      const secondGuest = await secondGuestContext.newPage();
       owner.setDefaultTimeout(8000);
       guest.setDefaultTimeout(8000);
+      secondGuest.setDefaultTimeout(8000);
       const errors: Error[] = [];
-      for (const page of [owner, guest]) page.on('pageerror', error => errors.push(error));
+      for (const page of [owner, guest, secondGuest]) page.on('pageerror', error => errors.push(error));
 
       await owner.goto(origin, { waitUntil: 'domcontentloaded' });
-      await heading(owner, 'На день рождения');
+      await heading(owner, 'Мои списки');
       await assertFits(owner);
       await owner.goto(origin + '/?list=demo', { waitUntil: 'domcontentloaded' });
-      await heading(owner, 'Моя обсессия');
-      await owner.getByText('В списке пока пусто').waitFor();
+      await heading(owner, 'Новоселье');
+      assert.equal(await owner.getByRole('link').count(), 5);
+      await owner.goto(origin);
 
       await button(owner, 'Новый список').click();
-      const ownerDialog = owner.getByRole('dialog');
-      await ownerDialog.getByLabel('Название', { exact: true }).fill('Подарки QA');
-      await ownerDialog.getByLabel('Заметка').fill('Простой общий список');
+      const ownerEditor = editor(owner);
+      await ownerEditor.getByLabel('Название', { exact: true }).fill('Подарки QA');
+      await ownerEditor.getByLabel('Заметка').fill('Простой общий список');
       await button(owner, 'Сохранить').click();
       await heading(owner, 'Подарки QA');
+      await heading(owner, 'Список пока пуст');
       await button(owner, 'Добавить желание').click();
-      await ownerDialog.getByLabel('Название', { exact: true }).fill('Сапборд');
-      await ownerDialog.getByLabel('Ссылка на подарок').fill('https://example.org/example-wish');
-      await ownerDialog.getByLabel('Цена', { exact: true }).fill('2 000 ₽');
+      await ownerEditor.getByLabel('Название', { exact: true }).fill('Сапборд');
+      await ownerEditor.getByLabel('Ссылка на товар').fill('https://example.org/example-wish');
+      await ownerEditor.getByLabel('Цена').fill('2 000 ₽');
       await button(owner, 'Сохранить').click();
-      await button(owner, 'Сапборд').waitFor();
+      await gift(owner, 'Сапборд').waitFor();
 
       await button(owner, 'Поделиться').click();
-      const shareLink = new URL(await ownerDialog.getByLabel('Ссылка для друзей').inputValue());
+      const shareLink = new URL(await owner.getByRole('dialog').getByLabel('Ссылка на список').inputValue());
       const listId = new URL(owner.url()).searchParams.get('list');
       assert.ok(listId);
       assert.equal(shareLink.hostname, 't.me');
       assert.equal(shareLink.pathname, '/' + testBotUsername);
       assert.equal(shareLink.searchParams.get('startapp'), 'list_' + listId);
-      assert.equal(shareLink.searchParams.get('mode'), 'compact');
-      await button(owner, 'Закрыть').click();
+      assert.equal(shareLink.searchParams.get('mode'), null);
+      await button(owner, 'Скопировать ссылку').click();
+      await button(owner, 'Скопировано ✓').waitFor();
+      assert.equal(await owner.evaluate(() => navigator.clipboard.readText()), shareLink.href);
+      await ownerContext.route('https://t.me/share/url?*', route => route.fulfill({ contentType: 'text/html', body: '<title>Telegram</title>' }));
+      const [sharePopup] = await Promise.all([owner.waitForEvent('popup'), button(owner, 'Отправить в чат').click()]);
+      const shareTarget = new URL(sharePopup.url());
+      assert.equal(shareTarget.searchParams.get('url'), shareLink.href);
+      assert.equal(shareTarget.searchParams.get('text'), 'Подарки QA');
+      await sharePopup.close();
+      await button(owner, 'Готово').click();
 
       await guest.goto(origin + '/?design=brut&list=' + listId, { waitUntil: 'domcontentloaded' });
       await heading(guest, 'Подарки QA');
@@ -135,44 +176,117 @@ test('production SPA and Telegram integration in Chromium', async t => {
       await assertFits(guest);
       assert.equal(await button(guest, 'История').count(), 0);
       assert.equal(await button(guest, 'Добавить желание').count(), 0);
-      await button(guest, 'Сапборд').click();
+      await openGift(guest, 'Сапборд');
+      assert.ok(new URL(guest.url()).searchParams.get('wish'));
+      assert.equal(new URL(guest.url()).searchParams.get('list'), listId);
       const dialog = guest.getByRole('dialog');
-      await dialog.getByRole('heading', { name: 'Сапборд' }).waitFor();
-      const [popup] = await Promise.all([guest.waitForEvent('popup'), dialog.getByRole('link', { name: 'Открыть' }).click()]);
+      const [popup] = await Promise.all([guest.waitForEvent('popup'), guest.getByRole('link', { name: /Открыть/ }).click()]);
+      await popup.waitForURL('https://example.org/example-wish');
       await popup.close();
-      await dialog.getByRole('button', { name: 'Забронировать', exact: true }).click();
-      await dialog.getByRole('heading', { name: 'Забронировать подарок' }).waitFor();
+      await button(guest, 'Забронировать').click();
+      await dialog.getByRole('heading', { name: 'Забронировать подарок?' }).waitFor();
       const date = futureDate();
-      await dialog.getByLabel('Дата подарка').fill(date);
-      await assertFits(guest);
+      await dialog.getByLabel('Когда подаришь').fill('2020-01-01');
       await dialog.getByRole('button', { name: 'Забронировать', exact: true }).click();
-      await guest.getByText('Твоя бронь').waitFor();
+      await dialog.getByText('Выбери сегодняшнюю или будущую дату').waitFor();
+      await dialog.getByLabel('Когда подаришь').fill(date);
+      await assertFits(guest);
+
+      await secondGuest.goto(origin + '/?view=history&list=' + listId);
+      await heading(secondGuest, 'Подарки QA');
+      assert.equal(new URL(secondGuest.url()).searchParams.get('view'), null);
+      assert.equal(await secondGuest.getByRole('region', { name: 'История действий' }).count(), 0);
+      assert.equal((await secondGuest.request.get(origin + '/api/lists/' + listId + '/history')).status(), 403);
+      await button(secondGuest, 'Переслать').click();
+      const secondDialog = secondGuest.getByRole('dialog');
+      assert.equal(await secondDialog.getByLabel('Ссылка на список').inputValue(), shareLink.href);
+      await secondDialog.getByRole('button', { name: 'Готово' }).click();
+      await openGift(secondGuest, 'Сапборд');
+      await button(secondGuest, 'Забронировать').click();
+
+      await dialog.getByRole('button', { name: 'Забронировать', exact: true }).click();
+      await guest.locator('.status--mine').getByText('Твоя бронь', { exact: false }).waitFor();
       assert.equal(await guest.locator(`time[datetime="${date}"]`).count(), 1);
+
+      await secondDialog.getByRole('button', { name: 'Забронировать', exact: true }).click();
+      await secondGuest.getByRole('status').filter({ hasText: 'этот подарок забронировал другой гость' }).waitFor();
+      assert.equal(await secondGuest.locator(`time[datetime="${date}"]`).count(), 0);
+      await button(secondGuest, 'К свободным подаркам').click();
+      await heading(secondGuest, 'Здесь пусто');
+      assert.equal(await button(secondGuest, 'Свободные').getAttribute('aria-pressed'), 'true');
+
       await button(guest, 'Снять бронь').click();
       await dialog.getByRole('heading', { name: 'Снять бронь?' }).waitFor();
       await dialog.getByRole('button', { name: 'Снять бронь', exact: true }).click();
-      await guest.getByText('Бронь снята').waitFor();
+      await guest.getByRole('status').filter({ hasText: 'Бронь снята' }).waitFor();
 
       await button(owner, 'История').click();
-      await heading(owner, 'История действий');
-      await owner.getByText('Отмена брони').waitFor();
-      for (const title of ['Просмотр подарка', 'Переход по ссылке', 'Бронирование', 'Открытие списка']) {
-        await owner.getByText(title, { exact: true }).first().waitFor();
+      const timeline = owner.getByRole('region', { name: 'История действий' });
+      await timeline.waitFor();
+      for (const action of ['снял(а) бронь', 'посмотрел(а)', 'перешёл(ла) в магазин', 'забронировал(а)', 'открыл(а) список']) {
+        await timeline.getByText(action, { exact: false }).first().waitFor();
       }
+      const bookingEvent = timeline.getByRole('listitem').filter({ hasText: 'забронировал(а)' });
+      await bookingEvent.locator(`time[datetime="${date}"]`).waitFor();
       const visitorOptions = owner.getByRole('group', { name: 'Посетитель' }).getByRole('button');
-      assert.ok(await visitorOptions.count() >= 2);
-      await visitorOptions.nth(1).click();
-      assert.equal(await visitorOptions.nth(1).getAttribute('aria-pressed'), 'true');
+      assert.equal(await visitorOptions.count(), 3);
+      const actor = await timeline.locator('.event__text').filter({ hasText: 'снял(а) бронь' }).locator('b').textContent();
+      assert.ok(actor);
+      const filter = timeline.getByRole('button', { name: actor, exact: true });
+      const people = timeline.locator('.event__text b');
+      const unfilteredCount = await people.count();
+      const filtered = owner.waitForResponse(response => response.ok() && response.url().includes('/history?actor='));
+      await filter.click();
+      await filtered;
+      await timeline.locator('.event__text').filter({ hasText: 'снял(а) бронь' }).waitFor();
+      assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+      const filteredPeople = await people.allTextContents();
+      assert.ok(filteredPeople.length < unfilteredCount);
+      assert.deepEqual([...new Set(filteredPeople)], [actor]);
       await assertFits(owner);
       assert.deepEqual(errors.map(String), []);
       assert.equal(sdkRequests, 0);
     } finally {
-      await Promise.all([ownerContext.close(), guestContext.close()]);
+      await Promise.all([ownerContext.close(), guestContext.close(), secondGuestContext.close()]);
     }
   });
 
 
-  await t.test('the owner can reorder gifts on mobile, recover from a conflict, and share that order', async () => {
+  await t.test('both designs render distinct card layouts on mobile and desktop', async () => {
+    for (const width of [390, 1440]) {
+      const mobile = width < 500;
+      const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile });
+      try {
+        for (const design of ['glam', 'brut']) {
+          await page.goto(`${origin}/?list=example&design=${design}`);
+          await heading(page, 'Новоселье');
+          assert.equal(await page.locator('html').getAttribute('data-design'), design);
+          const gifts = page.getByRole('list', { name: 'Желания' });
+          const cards = gifts.getByRole('listitem');
+          assert.equal(await cards.count(), 5);
+          const columns = await gifts.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+          assert.equal(columns, design === 'glam' ? (mobile ? 2 : 4) : (mobile ? 1 : 2));
+          const cardPhoto = cards.first().locator('.ph');
+          const photoPosition = await cardPhoto.evaluate(element => getComputedStyle(element).position);
+          assert.equal(photoPosition, design === 'glam' ? 'relative' : 'absolute');
+          await assertFits(page);
+          await button(page, 'В брони').click();
+          assert.equal(await cards.count(), 1);
+          await button(page, 'Свободные').click();
+          assert.equal(await cards.count(), 4);
+          await button(page, 'Все').click();
+          assert.equal(await cards.count(), 5);
+          await openGift(page, 'Лампа для чтения с поворотным плафоном');
+          assert.ok(await button(page, 'Забронировать').isDisabled());
+          await assertFits(page);
+        }
+      } finally {
+        await page.close();
+      }
+    }
+  });
+
+  await t.test('mobile inline reorder uses buttons and keyboard, recovers from a conflict, and shares the saved order', async () => {
     const ownerContext = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
     const guestContext = await browser.newContext();
     try {
@@ -188,40 +302,66 @@ test('production SPA and Telegram integration in Chromium', async t => {
         assert.equal((await owner.request.post(`${apiList}/wishes`, { data: { title } })).status(), 200);
       }
       const original = (await (await owner.request.get(apiList)).json() as Wishlist).wishes.map(wish => wish.id);
+      let saves = 0;
+      owner.on('request', request => {
+        if (request.url() === apiList + '/order' && request.method() === 'PUT') saves++;
+      });
       await owner.goto(listUrl);
-      await button(owner, 'Порядок подарков').click();
-      const dialog = owner.getByRole('dialog', { name: 'Порядок подарков' });
-      await dialog.waitFor();
-      const titles = dialog.getByRole('list', { name: 'Подарки' }).locator('.gift-title');
-      const save = dialog.getByRole('button', { name: 'Сохранить', exact: true });
-      const moveThird = dialog.getByRole('button', { name: `Поднять «${third}»`, exact: true });
+      const enable = button(owner, 'Порядок');
+      const titles = owner.getByRole('list', { name: 'Желания' }).locator('.gift-title');
+      const save = button(owner, 'Готово');
+      const moveThird = button(owner, `Выше: ${third}`);
+      const thirdHandle = owner.getByRole('button', { name: /Перетащить «Ваза»/ });
+
+      await enable.click();
+      assert.equal(await owner.getByRole('dialog').count(), 0);
+      assert.equal(await gift(owner, first).getByRole('link').getAttribute('aria-disabled'), 'true');
       assert.deepEqual(await titles.allTextContents(), [first, second, third]);
-      assert.ok(await save.isDisabled());
+      await save.click();
+      await enable.waitFor();
+      assert.equal(saves, 0);
+
+      await enable.click();
       await assertFits(owner);
-      await moveThird.click();
+      await moveThird.tap();
       assert.deepEqual(await titles.allTextContents(), [first, third, second]);
 
       const competingOrder = [original[1], original[0], original[2]];
       const updated = await owner.request.put(`${apiList}/order`, { data: { wishIds: competingOrder, ifMatch: original } });
       assert.equal(updated.status(), 200);
       await save.click();
-      await dialog.getByRole('alert').filter({ hasText: 'Список изменился.' }).waitFor();
+      await owner.getByRole('alert').filter({ hasText: 'Список изменился.' }).waitFor();
       assert.deepEqual(await titles.allTextContents(), [second, first, third]);
-      assert.ok(await save.isDisabled());
+      assert.equal(saves, 1);
 
-      await moveThird.click();
-      await moveThird.click();
+      await thirdHandle.press('ArrowUp');
+      await thirdHandle.press('ArrowUp');
       assert.deepEqual(await titles.allTextContents(), [third, second, first]);
       assert.ok(await moveThird.isDisabled());
       await save.click();
-      await dialog.waitFor({ state: 'hidden' });
+      await enable.waitFor();
 
       for (const page of [owner, guest]) {
         await page.goto(listUrl);
         await heading(page, 'Порядок вишлиста');
-        assert.deepEqual(await page.locator('.wish-card h2').allTextContents(), [third, second, first]);
+        assert.deepEqual(await page.getByRole('list', { name: 'Желания' }).locator('.gift-title').allTextContents(), [third, second, first]);
       }
-      assert.equal(await button(guest, 'Порядок подарков').count(), 0);
+      assert.equal(await button(guest, 'Порядок').count(), 0);
+
+      await owner.goto(listUrl + '&design=brut');
+      await enable.click();
+      const handle = await thirdHandle.boundingBox();
+      const target = await gift(owner, second).boundingBox();
+      assert.ok(handle && target);
+      await owner.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await owner.mouse.down();
+      await owner.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+      await owner.mouse.up();
+      assert.deepEqual(await titles.allTextContents(), [second, third, first]);
+      await owner.goBack();
+      await enable.waitFor();
+      assert.deepEqual(await titles.allTextContents(), [third, second, first]);
+      assert.equal(saves, 2);
     } finally {
       await Promise.all([ownerContext.close(), guestContext.close()]);
     }
@@ -257,8 +397,8 @@ test('production SPA and Telegram integration in Chromium', async t => {
       await heading(page, 'Длинный список');
       assert.deepEqual(startup, [`${origin}/api/home?include=list&list=${id}`]);
       const change = page.waitForRequest(request => request.url() === path && request.method() === 'PATCH');
-      await button(page, 'Редактировать список').click();
-      await page.getByRole('dialog').getByLabel('Название').fill('Длинный список обновлён');
+      await button(page, 'Изменить').click();
+      await editor(page).getByLabel('Название').fill('Длинный список обновлён');
       await button(page, 'Сохранить').click();
       assert.deepEqual((await change).postDataJSON(), { title: 'Длинный список обновлён', note: '' });
       await heading(page, 'Длинный список обновлён');
@@ -279,11 +419,78 @@ test('production SPA and Telegram integration in Chromium', async t => {
     }
   });
 
+  await t.test('owner edits a wish, can keep or delete it, and can remove its list', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(8000);
+      const created = await page.request.post(origin + '/api/lists', { data: { title: 'Список для правок' } });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json() as Wishlist;
+      const path = `${origin}/api/lists/${id}`;
+      for (const title of ['Останется', 'Чашка']) {
+        assert.equal((await page.request.post(path + '/wishes', { data: { title } })).status(), 200);
+      }
+      const listUrl = `${origin}/?list=${id}&design=brut`;
+      await page.goto(listUrl);
+      await button(page, 'Действия: Чашка').click();
+      const menu = page.getByRole('dialog', { name: 'Чашка' });
+      await menu.getByRole('button', { name: 'Изменить' }).click();
+      const form = editor(page);
+      await heading(page, 'Изменить желание');
+      await form.getByLabel('Название').fill('Синяя чашка');
+      await form.getByLabel('Цена').fill('850 ₽');
+      await form.getByLabel('Заметка').fill('Нужна большая');
+      await assertFits(page);
+      await button(page, 'Сохранить').click();
+      await button(page, 'Действия: Синяя чашка').click();
+      const updatedMenu = page.getByRole('dialog', { name: 'Синяя чашка' });
+      await updatedMenu.getByRole('button', { name: 'Открыть' }).click();
+      await heading(page, 'Синяя чашка');
+      await page.getByText('Нужна большая').waitFor();
+      await page.getByText('850 ₽').waitFor();
+
+      await button(page, 'Изменить желание').click();
+      await button(page, 'Удалить желание').click();
+      const deleteWish = page.getByRole('dialog', { name: 'Удалить желание?' });
+      await deleteWish.getByRole('button', { name: 'Оставить' }).click();
+      await heading(page, 'Изменить желание');
+      assert.equal(await form.getByLabel('Название').inputValue(), 'Синяя чашка');
+      await page.getByRole('button', { name: /Назад/ }).click();
+      await heading(page, 'Синяя чашка');
+      await page.getByRole('button', { name: /Назад/ }).click();
+      await button(page, 'Действия: Синяя чашка').click();
+      await updatedMenu.getByRole('button', { name: 'Удалить' }).click();
+      await deleteWish.getByRole('button', { name: 'Удалить' }).click();
+      await deleteWish.waitFor({ state: 'hidden' });
+      await gift(page, 'Синяя чашка').waitFor({ state: 'detached' });
+      await heading(page, 'Список для правок');
+      assert.equal(new URL(page.url()).searchParams.get('wish'), null);
+      await gift(page, 'Останется').waitFor();
+      const persisted = await (await page.request.get(path + '?record=0')).json() as Wishlist;
+      assert.deepEqual(persisted.wishes.map(wish => wish.title), ['Останется']);
+
+      await button(page, 'Изменить').click();
+      await button(page, 'Удалить список').click();
+      const deleteList = page.getByRole('dialog', { name: 'Удалить «Список для правок»?' });
+      await deleteList.getByRole('button', { name: 'Удалить список и желания' }).click();
+      await heading(page, 'Мои списки');
+      assert.equal(await page.getByRole('link', { name: /Список для правок/ }).count(), 0);
+      await page.goto(listUrl);
+      await heading(page, 'Список не найден');
+      assert.equal((await page.request.get(path)).status(), 404);
+    } finally {
+      await context.close();
+    }
+  });
+
   await t.test('native fullscreen only on supported mobile Telegram clients', async () => {
     const fixtures = [
       { platform: 'android', id: 890195, version: '9.1', viewport: { width: 360, height: 740 }, mobile: true, fullscreen: true },
+      { platform: 'ios', id: 890194, version: '9.1', viewport: { width: 390, height: 844 }, mobile: true, fullscreen: true },
       { platform: 'ios', id: 890197, version: '7.10', viewport: { width: 390, height: 844 }, mobile: true, fullscreen: false },
       { platform: 'web', id: 890196, version: '9.1', viewport: { width: 1260, height: 780 }, mobile: false, fullscreen: false },
+      { platform: 'tdesktop', id: 890193, version: '9.1', viewport: { width: 1260, height: 780 }, mobile: false, fullscreen: false },
     ] as const;
     for (const fixture of fixtures) {
       const context = await browser.newContext({
@@ -293,7 +500,7 @@ test('production SPA and Telegram integration in Chromium', async t => {
         await mockTelegram(context, fixture);
         const page = await context.newPage();
         await page.goto(telegramUrl(origin, fixture.id), { waitUntil: 'domcontentloaded' });
-        await heading(page, 'Моя обсессия');
+        await heading(page, 'Новоселье');
         await page.waitForFunction(() =>
           (window as typeof window & { telegramCalls?: string[] }).telegramCalls?.includes('ready'));
         const calls = await page.evaluate(() => (window as typeof window & { telegramCalls: string[] }).telegramCalls);
@@ -301,10 +508,10 @@ test('production SPA and Telegram integration in Chromium', async t => {
         assert.equal(calls.includes('expand'), fixture.mobile, fixture.platform);
         assert.equal(await page.locator('html.tg-fullscreen').count(), Number(fixture.fullscreen));
         if (fixture.fullscreen) {
-          const title = await page.getByRole('heading', { name: 'Моя обсессия' }).boundingBox();
-          const navigation = await page.getByRole('navigation', { name: 'Разделы' }).boundingBox();
+          const title = await page.getByRole('heading', { name: 'Новоселье' }).boundingBox();
+          const copy = await button(page, 'Скопировать в мои списки').boundingBox();
           assert.ok(title && title.y >= 56);
-          assert.ok(navigation && navigation.y + navigation.height <= fixture.viewport.height - 27);
+          assert.ok(copy && copy.y + copy.height <= fixture.viewport.height - 27);
         }
         await assertFits(page);
       } finally {
@@ -321,11 +528,10 @@ test('production SPA and Telegram integration in Chromium', async t => {
       const failed = page.waitForEvent('requestfailed', { predicate: request => request.url().includes('telegram-web-app.js') });
       await page.goto(telegramUrl(origin, seedTelegramId, ''), { waitUntil: 'domcontentloaded' });
       await failed;
-      await heading(page, 'На день рождения');
-      await button(page, 'Добавить желание').waitFor();
+      await heading(page, 'Мои списки');
       const request = page.waitForRequest(candidate => candidate.method() === 'POST' && candidate.url().endsWith('/api/lists'));
       await button(page, 'Новый список').click();
-      await page.getByRole('dialog').getByLabel('Название').fill('Авторизованный список');
+      await editor(page).getByLabel('Название').fill('Авторизованный список');
       await button(page, 'Сохранить').click();
       const created = await request;
       assert.ok((await created.allHeaders())['x-telegram-init-data']);
@@ -348,18 +554,19 @@ test('production SPA and Telegram integration in Chromium', async t => {
       const { image: alternatePhoto } = await upload.json() as { image: string };
       assert.match(alternatePhoto, /^\/api\/previews\/images\/[a-f0-9]{64}$/);
       let previewCalls = 0;
+      let unavailable = true;
       await context.route('**/api/previews', route => {
         const { url, kind } = route.request().postDataJSON() as { url: string; kind?: string };
         previewCalls++;
-        if (url.includes('offline')) return route.fulfill({ status: 503, json: {} });
+        if (url.includes('offline') && unavailable) return route.fulfill({ status: 503, json: {} });
         if (kind === 'image') return route.fulfill({ json: { image: '' } });
         return route.fulfill({ json: { title: 'Чужое название', image: url.includes('no-photo') ? '' : alternatePhoto } });
       });
       await page.goto(origin);
-      const dialog = page.getByRole('dialog');
-      const name = dialog.getByLabel('Название');
-      const url = dialog.getByLabel('Ссылка на подарок');
-      const image = dialog.locator('.preview-photo img');
+      const form = editor(page);
+      const name = form.getByLabel('Название');
+      const url = form.getByLabel('Ссылка на товар');
+      const image = form.locator('.photo-box img');
       await button(page, 'Новый список').click();
       await name.fill('Проверка фото');
       await button(page, 'Сохранить').click();
@@ -367,7 +574,7 @@ test('production SPA and Telegram integration in Chromium', async t => {
       await assertFits(page);
       await name.fill('Моё название');
       await url.fill('https://example.com/no-photo');
-      await dialog.getByText('Фото по ссылке не найдено.').waitFor();
+      await form.getByText(/По ссылке нашлось только название/).waitFor();
       let releaseUpload!: () => void;
       const uploadGate = new Promise<void>(resolve => { releaseUpload = resolve; });
       await context.route('**/api/previews/upload', async route => {
@@ -375,8 +582,8 @@ test('production SPA and Telegram integration in Chromium', async t => {
         await route.continue();
       });
       try {
-        await dialog.locator('input[type=file]').setInputFiles({ name: 'watch.webp', mimeType: 'image/webp', buffer: photo });
-        await dialog.getByText('Загружаем фото…').waitFor();
+        await form.locator('input[type=file]').setInputFiles({ name: 'watch.webp', mimeType: 'image/webp', buffer: photo });
+        await button(page, 'Загружаем…').waitFor();
         assert.equal(await button(page, 'Сохранить').isDisabled(), true);
       } finally {
         releaseUpload();
@@ -386,26 +593,27 @@ test('production SPA and Telegram integration in Chromium', async t => {
       assert.match(first || '', /^\/api\/previews\/images\/[a-f0-9]{64}$/);
       assert.notEqual(first, alternatePhoto);
       await url.fill('https://example.com/new-preview');
-      await button(page, 'Обновить превью').click();
       await button(page, 'Применить фото').waitFor();
       assert.equal(await image.getAttribute('src'), first);
       assert.equal(await name.inputValue(), 'Моё название');
       await button(page, 'Применить фото').click();
       assert.equal(await image.getAttribute('src'), alternatePhoto);
-      await button(page, 'По ссылке').click();
-      await dialog.getByLabel('Ссылка на фото').fill('https://example.com/bad-image');
-      await button(page, 'Добавить').click();
-      await dialog.getByText('Не удалось получить фото по ссылке.').waitFor();
+      await button(page, 'Ссылка на фото').click();
+      await form.getByLabel('Ссылка на картинку').fill('https://example.com/bad-image');
+      await button(page, 'Применить').click();
+      await form.getByText('Картинка по этой ссылке не открывается').waitFor();
       assert.equal(await image.getAttribute('src'), alternatePhoto);
       await url.fill('https://example.com/offline');
-      await button(page, 'Обновить превью').click();
-      await dialog.getByText('Не удалось обновить превью.').waitFor();
+      await form.getByText(/Превью не загрузилось/).waitFor();
+      unavailable = false;
+      await button(page, 'Повторить поиск').click();
+      await form.getByText(/Нашли по ссылке/).waitFor();
       assert.equal(await image.getAttribute('src'), alternatePhoto);
       assert.equal(await name.inputValue(), 'Моё название');
       const saveRoute = '**/api/lists/*/wishes';
       await context.route(saveRoute, route => route.fulfill({ status: 507, json: { message: 'Не удалось записать желание.' } }));
       await button(page, 'Сохранить').click();
-      await dialog.getByRole('alert').filter({ hasText: 'Не удалось записать желание.' }).waitFor();
+      await form.getByRole('alert').filter({ hasText: 'Не удалось записать желание.' }).waitFor();
       assert.equal(await name.inputValue(), 'Моё название');
       assert.equal(await image.getAttribute('src'), alternatePhoto);
       await context.unroute(saveRoute);
@@ -413,13 +621,16 @@ test('production SPA and Telegram integration in Chromium', async t => {
         Storage.prototype.setItem = () => { throw new DOMException('Storage is full', 'QuotaExceededError'); };
       });
       await button(page, 'Сохранить').click();
-      const card = page.locator('.wish-card').filter({ hasText: 'Моё название' });
+      const card = gift(page, 'Моё название');
       await card.locator('img').waitFor();
       await page.reload();
       assert.equal(await card.locator('img').getAttribute('src'), alternatePhoto);
-      await button(page, 'Редактировать «Моё название»').click();
+      await openGift(page, 'Моё название');
+      await button(page, 'Изменить желание').click();
       await button(page, 'Убрать фото').click();
       await button(page, 'Сохранить').click();
+      await form.waitFor({ state: 'hidden' });
+      await page.getByRole('button', { name: /Назад/ }).click();
       await page.reload();
       await card.waitFor();
       assert.equal(await card.locator('img').count(), 0);

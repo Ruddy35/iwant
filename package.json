@@ -16,7 +16,7 @@
     "test": "npm run test:api && npm run test:browser",
     "test:api": "node --test tests/api.test.ts",
     "test:bunny": "npm run build:bunny && node --test --test-concurrency=1 tests/bunny*.test.ts",
-    "test:browser": "npm run build && node --test --test-concurrency=1 tests/browser.test.ts tests/telegram-write-access.test.ts tests/update.test.ts",
+    "test:browser": "npm run build && node --test --test-concurrency=1 tests/browser.test.ts tests/prototype-layout.test.ts tests/prototype-navigation.test.ts tests/telegram-write-access.test.ts tests/update.test.ts",
     "benchmark": "node benchmarks/run.ts",
     "build:cloud": "vite build --mode telegram && node scripts/build-cloud.ts",
     "check:cloud": "tsc --project tsconfig.cloud.json",

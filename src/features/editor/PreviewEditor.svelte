@@ -1,214 +1,223 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import Icon from '../../shared/Icon.svelte';
-  import WishPhoto from '../wishlists/WishPhoto.svelte';
-  import { importPreviewImage, linkPreview, uploadPreviewImage } from './preview-client.ts';
-  import type { ImagePreview } from './preview-client.ts';
-  import type { EditorForm, LinkPreview } from '../../shared/types.ts';
+  import type { EditorForm } from '../../shared/types.ts';
+  import GiftPhoto from '../wishlists/GiftPhoto.svelte';
+  import EditorNotice from './EditorNotice.svelte';
+  import { importPreviewImage, linkPreview, uploadPreviewImage, type ImagePreview } from './preview-client.ts';
 
   interface Props {
     form: EditorForm;
     originalUrl?: string;
     busy: boolean;
+    onPreviewTitle: (title: string) => void;
   }
 
-  let { form = $bindable(), originalUrl, busy = $bindable(false) }: Props = $props();
-
-  let suggestion = $state<LinkPreview | null>(null);
+  let { form = $bindable(), originalUrl, busy = $bindable(false), onPreviewTitle }: Props = $props();
+  let productInput: HTMLInputElement;
+  let fileInput: HTMLInputElement;
+  let urlError = $state('');
   let checking = $state(false);
-  let notice = $state('');
-  let imageError = $state('');
-  let customUrl = $state('');
+  let found = $state(false);
+  let previewNotice = $state('');
+  let candidate = $state('');
+  let imageRemoved = $state(false);
   let showUrlInput = $state(false);
-  let request = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let mounted = true;
-  let imageSuppressed = false;
+  let customUrl = $state('');
+  let customError = $state('');
+  let uploadError = $state('');
   let failedFile = $state<File | null>(null);
+  let timer: ReturnType<typeof setTimeout>;
+  let request = 0;
+  let attempted = '';
+  let mounted = true;
 
-  function validUrl(value?: string) {
+  function httpUrl(value?: string) {
     if (!value) return '';
     try {
       const url = new URL(value.trim());
       if ((url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password) return url.href;
-    } catch {
-      // An incomplete or invalid URL stays in the field for normal form validation.
-    }
+    } catch { /* Keep incomplete URLs in the input while typing. */ }
     return '';
   }
 
-  const targetUrl = $derived(validUrl(form.url));
-  const suggestedTitle = $derived(suggestion?.title?.trim().slice(0, 120) || '');
-  const suggestedImage = $derived(suggestion?.image || '');
+  export function validate() {
+    if (!form.url?.trim() || httpUrl(form.url)) return true;
+    urlError = 'Похоже, это не ссылка. Исправь или очисти поле';
+    productInput.focus();
+    return false;
+  }
 
-  async function refresh(url: string, automatic: boolean) {
+  function changeUrl(value: string) {
+    form.url = value;
     clearTimeout(timer);
+    request++;
+    attempted = candidate = previewNotice = urlError = '';
+    checking = found = false;
+    timer = setTimeout(() => refresh(), 700);
+  }
+
+  async function refresh(force = false) {
+    clearTimeout(timer);
+    if (!form.url?.trim()) return;
+    const url = httpUrl(form.url);
+    if (!url) {
+      urlError = 'Похоже, это не ссылка. Начни с https://';
+      return;
+    }
+    if (!force && (attempted === url || url === httpUrl(originalUrl))) return;
+    attempted = url;
     const current = ++request;
     checking = true;
-    notice = '';
+    candidate = previewNotice = urlError = '';
+    found = false;
     try {
       const result = await linkPreview(url);
-      if (current !== request || !mounted) return;
-      if (!form.title?.trim() && result.title) form.title = result.title.trim().slice(0, 120);
-      if (!form.image && !imageSuppressed && !busy && result.image) form.image = result.image;
-      suggestion = result;
-      if (!result.image) notice = 'Фото по ссылке не найдено.';
+      if (!mounted || current !== request) return;
+      const title = result.title?.trim().slice(0, 120);
+      if (title && !form.title?.trim()) {
+        form.title = title;
+        onPreviewTitle(title);
+      }
+      if (result.image) {
+        if (!form.image && !imageRemoved && !busy) form.image = result.image;
+        else if (result.image !== form.image) candidate = result.image;
+        found = true;
+      } else {
+        previewNotice = title ? 'По ссылке нашлось только название. Фото добавь сам — или сохрани без него.' : 'Сайт магазина не отдаёт данные. Заполни поля вручную — сохранить можно и так.';
+      }
     } catch {
-      if (current !== request || !mounted) return;
-      suggestion = null;
-      if (!automatic) notice = 'Не удалось обновить превью.';
+      if (mounted && current === request) previewNotice = 'Превью не загрузилось. Можно повторить или сохранить желание вручную.';
     } finally {
-      if (current === request && mounted) checking = false;
+      if (mounted && current === request) checking = false;
     }
   }
 
-  $effect(() => {
-    const url = targetUrl;
-    request++;
-    suggestion = null;
-    notice = '';
-    checking = false;
-    if (!url || url === validUrl(originalUrl)) return;
-    timer = setTimeout(() => {
-      if (!form.image && !imageSuppressed && !busy) refresh(url, true);
-    }, 650);
-    return () => clearTimeout(timer);
-  });
-
-  onDestroy(() => {
-    mounted = false;
-    clearTimeout(timer);
-  });
+  function applyImage(image: string) {
+    form.image = image;
+    imageRemoved = !image;
+    if (image === candidate) candidate = '';
+    uploadError = customError = '';
+    failedFile = null;
+  }
 
   async function setImage(load: () => Promise<ImagePreview>, file?: File) {
     if (busy) return;
     busy = true;
-    imageError = '';
+    customError = uploadError = '';
     failedFile = null;
     try {
       const result = await load();
       if (!mounted) return;
-      if (!result.image) throw new Error('Не удалось получить фото по ссылке.');
+      if (!result.image) throw new Error('Картинка по этой ссылке не открывается');
       applyImage(result.image);
       customUrl = '';
       showUrlInput = false;
     } catch (error) {
-      if (mounted) {
-        imageError = error instanceof Error ? error.message : 'Не удалось загрузить фото.';
-        failedFile = file || null;
+      if (!mounted) return;
+      if (file) {
+        uploadError = error instanceof Error ? error.message : 'Фото не загрузилось. Файл на месте — попробуй ещё раз.';
+        failedFile = file;
+      } else {
+        customError = error instanceof Error ? error.message : 'Картинка по этой ссылке не открывается';
       }
     } finally {
       if (mounted) busy = false;
     }
   }
 
-  function upload(event: Event & { currentTarget: HTMLInputElement }) {
-    const { files } = event.currentTarget;
-    const file = files?.[0];
-    event.currentTarget.value = '';
-    if (!file) return;
-    uploadFile(file);
+  function uploadFile(file?: File | null) {
+    if (file) void setImage(() => uploadPreviewImage(file), file);
   }
 
-  function uploadFile(file: File) {
-    return setImage(() => uploadPreviewImage(file), file);
+  function importPhoto() {
+    const url = httpUrl(customUrl);
+    if (!url) {
+      customError = 'Вставь ссылку на картинку';
+      return;
+    }
+    void setImage(() => importPreviewImage(url));
   }
 
-  function applyImage(image: string) {
-    form.image = image;
-    imageSuppressed = !image;
-    imageError = '';
-    failedFile = null;
-    if (!image) suggestion = null;
-  }
+  onDestroy(() => {
+    mounted = false;
+    clearTimeout(timer);
+  });
 </script>
 
-<div class="url-field">
-  <label><span>Ссылка на подарок <span class="field-option" aria-hidden="true">· необязательно</span></span>
-    <input aria-label="Ссылка на подарок" type="url" maxlength="2000" placeholder="https://" aria-describedby="url-hint" bind:value={form.url} />
-  </label>
-  <p id="url-hint">Подставим название и фото, если магазин их отдаст.</p>
+<div class="field">
+  <label for="product-url">Ссылка на товар <span class="opt">· необязательно</span></label>
+  <input class="input" id="product-url" type="url" inputmode="url" autocomplete="off" maxlength="2000" placeholder="https://" value={form.url || ''}
+    bind:this={productInput} oninput={(event) => changeUrl(event.currentTarget.value)} onblur={() => refresh()}
+    aria-invalid={!!urlError} aria-describedby={urlError ? 'product-url-error' : 'product-url-hint'} />
+  <span class="hint" id="product-url-hint">Подставим название и фото, если магазин их отдаст.</span>
+  {#if urlError}<span class="err" id="product-url-error">{urlError}</span>{/if}
 </div>
-<div class="preview-editor">
-  <div class="preview-heading">
-    <strong>Фото подарка</strong>
-    {#if targetUrl}
-      <button type="button" class="text-button refresh-preview" onclick={() => refresh(targetUrl, false)} disabled={checking || busy}>
-        {checking ? 'Проверяем…' : 'Обновить превью'}
-      </button>
-    {/if}
-  </div>
-  <div class="preview-row">
-    <div class="wish-image preview-photo" class:empty-photo={!form.image} aria-label="Текущее фото">
-      <WishPhoto image={form.image} loading="eager" sizes="112px" />
-      {#if !form.image}<span>Нет фото</span>{/if}
-    </div>
-    <div class="preview-controls">
-      <label class="button outline upload-photo">
-        <Icon name="plus" size={17} /> {form.image ? 'Заменить фото' : 'Загрузить фото'}
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={busy} onchange={upload} />
-      </label>
-      <button type="button" class="text-button" aria-expanded={showUrlInput} onclick={() => showUrlInput = !showUrlInput} disabled={busy}>По ссылке</button>
-      {#if form.image}
-        <button type="button" class="text-button destructive" onclick={() => applyImage('')} disabled={busy}>Убрать фото</button>
-      {/if}
-    </div>
-  </div>
 
+<div class="field" role="group" aria-label="Фото">
+  <span class="label">Фото</span>
+  <div class="photo-box">
+    <GiftPhoto image={form.image} eager sizes="112px" emptyLabel={busy ? 'Загрузка…' : 'Нет фото'} />
+    <div class="stack photo-box__side">
+      <button type="button" class="btn btn--secondary btn--sm" onclick={() => fileInput.click()} disabled={busy} aria-busy={busy}>
+        {busy ? 'Загружаем…' : form.image ? 'Заменить файлом' : 'Загрузить фото'}
+      </button>
+      <button type="button" class="btn btn--text btn--sm" aria-expanded={showUrlInput} disabled={busy}
+        onclick={() => { showUrlInput = !showUrlInput; customError = ''; }}>Ссылка на фото</button>
+      {#if form.image}
+        <button type="button" class="btn btn--danger btn--sm" onclick={() => applyImage('')} disabled={busy}>Убрать фото</button>
+      {/if}
+    </div>
+  </div>
+  <input type="file" class="sr-only" tabindex="-1" aria-label="Файл изображения" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" bind:this={fileInput}
+    disabled={busy} onchange={(event) => { uploadFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+  {#if checking}
+    <p class="hint preview-status" role="status">Ищем товар по ссылке…</p>
+  {:else if previewNotice}
+    <EditorNotice message={previewNotice}>
+      <button type="button" class="btn btn--secondary btn--sm" onclick={() => refresh(true)}>Повторить поиск</button>
+    </EditorNotice>
+  {:else if found}
+    <p class="hint preview-status preview-success" role="status">✓ Нашли по ссылке. Цену и заметку добавь сам.</p>
+  {:else if originalUrl && httpUrl(form.url) === httpUrl(originalUrl)}
+    <div><button type="button" class="btn btn--text btn--sm" onclick={() => refresh(true)}>Обновить превью</button></div>
+  {/if}
+  {#if uploadError}
+    <EditorNotice message={uploadError}>
+      <button type="button" class="btn btn--secondary btn--sm" onclick={() => uploadFile(failedFile)} disabled={busy}>Повторить</button>
+    </EditorNotice>
+  {/if}
   {#if showUrlInput}
-    <div class="image-url">
-      <label>Ссылка на фото<input type="text" inputmode="url" maxlength="2000" placeholder="https://…" bind:value={customUrl} /></label>
-      <button type="button" class="button outline" onclick={() => setImage(() => importPreviewImage(validUrl(customUrl)))} disabled={!validUrl(customUrl) || busy}>Добавить</button>
+    <div class="field">
+      <label for="photo-url">Ссылка на картинку</label>
+      <div class="row photo-url-row">
+        <input class="input" id="photo-url" type="url" inputmode="url" maxlength="2000" placeholder="https://…/photo.jpg" bind:value={customUrl}
+          disabled={busy} aria-invalid={!!customError} aria-describedby={customError ? 'photo-url-error' : undefined}
+          oninput={() => customError = ''} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); importPhoto(); } }} />
+        <button type="button" class="btn btn--secondary" disabled={busy} onclick={importPhoto}>Применить</button>
+      </div>
+      {#if customError}<span class="err" id="photo-url-error" role="alert">{customError}</span>{/if}
     </div>
   {/if}
-  {#if busy}<p class="preview-status" role="status">Загружаем фото…</p>{/if}
-  {#if notice}<p class="preview-status" role="status">{notice}</p>{/if}
-  {#if imageError}
-    <div class="form-error">
-      <p role="alert">{imageError}</p>
-      {#if failedFile}<button type="button" class="text-button" onclick={() => failedFile && uploadFile(failedFile)}>Повторить загрузку</button>{/if}
-    </div>
-  {/if}
-  {#if (suggestedImage && suggestedImage !== form.image) || (suggestedTitle && suggestedTitle !== form.title)}
-    <div class="preview-suggestion">
-      {#if suggestedImage && suggestedImage !== form.image}
-        <div class="wish-image candidate-thumbnail" aria-label="Фото из ссылки">
-          <WishPhoto image={suggestedImage} loading="eager" />
+  {#if candidate && candidate !== form.image}
+    <div class="candidate" role="group" aria-label="Фото со страницы товара">
+      <GiftPhoto image={candidate} eager sizes="80px" />
+      <div class="candidate__body stack">
+        <span>{imageRemoved ? 'По ссылке есть фото. Ты его убирал — вернуть?' : 'По ссылке нашлось другое фото. Твоё остаётся, пока не применишь.'}</span>
+        <div class="row">
+          <button type="button" class="btn btn--accent-outline btn--sm" onclick={() => applyImage(candidate)} disabled={busy}>Применить фото</button>
+          <button type="button" class="btn btn--text btn--sm" onclick={() => candidate = ''}>Не нужно</button>
         </div>
-        <button type="button" class="text-button" onclick={() => applyImage(suggestedImage)} disabled={busy}>Применить фото</button>
-      {/if}
-      {#if suggestedTitle && suggestedTitle !== form.title}
-        <button type="button" class="text-button suggested-title" onclick={() => form.title = suggestedTitle}>Подставить «{suggestedTitle}»</button>
-      {/if}
+      </div>
     </div>
   {/if}
 </div>
 
 <style>
-  .url-field, .preview-editor { display: grid; gap: 10px; }
-  #url-hint, .preview-status { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
-  .preview-heading, .preview-suggestion { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .preview-heading { justify-content: space-between; }
-  .preview-heading strong { font-size: 13px; font-weight: 600; }
-  .refresh-preview { font-size: 13px; min-height: 44px; }
-  .preview-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; }
-  .preview-row .preview-photo { width: 100%; aspect-ratio: 4/5; border-radius: var(--r-photo, 12px); }
-  .preview-row .empty-photo { border: 1px dashed var(--line-strong, var(--line)); background: var(--surface); align-content: center; gap: 6px; font-size: 12px; }
-  .preview-controls { min-width: 0; display: grid; gap: 6px; justify-items: start; }
-  .preview-controls .text-button { text-align: left; min-height: 44px; font-size: 14px; }
-  .image-url { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-  .image-url label { flex: 1 1 12rem; }
-  label.upload-photo { position: relative; display: inline-flex; justify-content: flex-start; align-items: center; min-height: 44px; padding: 8px 12px; cursor: pointer; border-radius: var(--r-btn); }
-  .upload-photo:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
-  .upload-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; padding: 0; }
-  .preview-suggestion { padding: 10px; background: var(--surface); border-radius: var(--r-photo, 14px); }
-  .suggested-title { text-align: left; overflow-wrap: anywhere; }
-  .candidate-thumbnail { flex: 0 0 64px; width: 64px; aspect-ratio: 4/5; border-radius: var(--r-field, 10px); }
-  :global(:root[data-design='brut']) .preview-heading strong { font: 500 11px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .03em; }
-  :global(:root[data-design='brut']) .preview-row { gap: 0; border: var(--bw, 1.5px) solid var(--line); align-items: stretch; background: var(--surface); }
-  :global(:root[data-design='brut']) .preview-row .preview-photo { min-height: 140px; height: 100%; aspect-ratio: auto; border: 0; border-right: var(--bw, 1.5px) solid var(--line); }
-  :global(:root[data-design='brut']) .empty-photo { background: repeating-linear-gradient(135deg, var(--surface) 0 9px, var(--surface-2, var(--line)) 9px 10px); font: 10px var(--mono); text-transform: uppercase; }
-  :global(:root[data-design='brut']) .preview-controls { padding: 10px; }
-  :global(:root[data-design='brut']) .preview-suggestion { border: var(--bw, 1.5px) solid var(--line); }
-  @media (max-width: 360px) { .preview-row { grid-template-columns: 92px minmax(0, 1fr); } }
+  .photo-box__side { gap: 8px; }
+  .photo-box__side button { justify-content: flex-start; }
+  .preview-status { margin: 0; }
+  .preview-success { color: var(--ok); }
+  .photo-url-row { flex-wrap: nowrap; }
+  .photo-url-row input { min-width: 0; }
+  .candidate__body { gap: 6px; font-size: 13px; }
 </style>

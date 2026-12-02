@@ -1,17 +1,20 @@
 <script lang="ts">
   import type { WishlistViewProps } from './types.ts';
-  let { list, filter, onFilter, onExample }: Pick<WishlistViewProps, 'list' | 'filter' | 'onFilter' | 'onExample'> = $props();
+
+  let { list, filter, onFilter }: Pick<WishlistViewProps, 'list' | 'filter' | 'onFilter'> = $props();
 </script>
 
 <div class="empty">
-  <h2>{filter === 'reserved' ? 'Пока без брони' : filter === 'free' ? 'Свободных желаний нет' : 'В списке пока пусто'}</h2>
-  {#if filter !== 'all'}
-    <button class="text-button" onclick={() => onFilter('all')}>Все желания</button>
-  {:else if list.editable}
-    <p>Добавь первое желание по ссылке на товар или просто введи название.</p>
-  {:else if list.demo && onExample}
-    <button class="button outline" onclick={onExample}>Пример с подарками</button>
+  {#if !list.wishes.length}
+    <h2 class="title title--md">Список пока пуст</h2>
+    <p>{list.editable ? 'Добавь первое желание — по ссылке на товар или просто названием.' : 'Загляни позже — сюда добавят желания.'}</p>
   {:else}
-    <p>Загляни позже, когда здесь появятся желания.</p>
+    <h2 class="title title--md">Здесь пусто</h2>
+    {#if filter === 'reserved'}
+      <p>{list.editable ? 'Пока никто не забронировал подарки из этого списка.' : 'Пока ничего не забронировано.'}</p>
+    {:else}
+      <p>{list.editable ? 'Все желания уже в брони.' : 'Все подарки уже выбрали.'}</p>
+    {/if}
+    <button type="button" class="btn btn--text" onclick={() => onFilter('all')}>Показать все</button>
   {/if}
 </div>

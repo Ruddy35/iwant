@@ -1,9 +1,14 @@
 import { mount } from 'svelte';
-// Load shared foundations before feature and component rules.
 import './styles/base.css';
-import './styles/components.css';
+import './styles/tokens.css';
 import App from './app/App.svelte';
-import './styles/iwant-visual.css';
+import './styles/controls.css';
+import './styles/wishlists.css';
+import './styles/history.css';
+import './styles/sheets.css';
+import './styles/glam.css';
+import './styles/brut.css';
+import './styles/gift-order.css';
 import { applyDesign, initialDesign } from './features/appearance/preferences.ts';
 import { installReleaseRecovery } from './app/release-recovery.ts';
 

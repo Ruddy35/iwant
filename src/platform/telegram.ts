@@ -10,12 +10,17 @@ interface TelegramEndpointError extends Error {
   parameters?: { status?: number };
 }
 
+type Insets = Partial<Record<'top' | 'right' | 'bottom' | 'left', number>>;
+type ChromeEvent = 'themeChanged' | 'fullscreenChanged' | 'safeAreaChanged' | 'contentSafeAreaChanged';
+
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { start_param?: string; user?: { allows_write_to_pm?: boolean } };
   platform?: string;
   colorScheme?: 'light' | 'dark';
   isFullscreen?: boolean;
+  safeAreaInset?: Insets;
+  contentSafeAreaInset?: Insets;
   BackButton?: TelegramBackButton;
   HapticFeedback?: { selectionChanged(): void };
   Serverless?: {
@@ -23,8 +28,8 @@ interface TelegramWebApp {
   };
   ready(): void;
   expand(): void;
-  onEvent(event: 'themeChanged' | 'fullscreenChanged', callback: () => void): void;
-  offEvent(event: 'themeChanged' | 'fullscreenChanged', callback: () => void): void;
+  onEvent(event: ChromeEvent, callback: () => void): void;
+  offEvent(event: ChromeEvent, callback: () => void): void;
   isVersionAtLeast?(version: string): boolean;
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
@@ -120,13 +125,22 @@ export function initTelegram(onReady: (backButton: TelegramBackButton | undefine
 
   if (inTelegram) void sdk.then(app => {
     if (disposed || !app) return;
-    const updateFullscreen = () => root.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen));
+    const updateChrome = () => {
+      root.classList.toggle('tg-fullscreen', Boolean(app.isFullscreen));
+      for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+        const safe = app.safeAreaInset?.[side];
+        const content = app.contentSafeAreaInset?.[side];
+        if (safe !== undefined) root.style.setProperty('--tg-safe-area-inset-' + side, safe + 'px');
+        if (content !== undefined) root.style.setProperty('--tg-content-safe-area-inset-' + side, content + 'px');
+      }
+    };
+    const chromeEvents = ['fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged'] as const;
 
     updateTheme();
     app.ready();
     app.onEvent('themeChanged', updateTheme);
-    app.onEvent('fullscreenChanged', updateFullscreen);
-    updateFullscreen();
+    for (const event of chromeEvents) app.onEvent(event, updateChrome);
+    updateChrome();
 
     if (app.platform && ['android', 'android_x', 'ios'].includes(app.platform)) {
       app.expand();
@@ -138,7 +152,7 @@ export function initTelegram(onReady: (backButton: TelegramBackButton | undefine
     onReady(app.isVersionAtLeast?.('6.1') === false ? undefined : app.BackButton);
     cleanup = () => {
       app.offEvent('themeChanged', updateTheme);
-      app.offEvent('fullscreenChanged', updateFullscreen);
+      for (const event of chromeEvents) app.offEvent(event, updateChrome);
     };
   });
 
@@ -161,7 +175,7 @@ export function openExternal(event: MouseEvent, url: string) {
 }
 
 export function shareUrl(id: string, botUsername: string) {
-  if (botUsername) return `https://t.me/${botUsername}?startapp=list_${id}&mode=compact`;
+  if (botUsername) return `https://t.me/${botUsername}?startapp=list_${id}`;
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set('list', id);
   return url.href;

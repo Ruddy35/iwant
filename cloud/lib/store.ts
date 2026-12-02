@@ -81,7 +81,9 @@ export async function homeLists(user: Actor) {
     const seed = await db.get('SELECT 1 FROM wishlist_lists WHERE seed_owner = :owner', { ':owner': user.id });
     if (!seed) await insertList(user, example, true);
   }
-  const lists = await db.all<ListSummary>(`SELECT id,title,note,json_array_length(wishes) AS count
+  const lists = await db.all<ListSummary>(`SELECT id,title,note,json_array_length(wishes) AS count,
+    COALESCE((SELECT json_extract(value, '$.image') FROM json_each(wishes)
+      WHERE json_extract(value, '$.image') <> '' ORDER BY key LIMIT 1), '') AS cover
     FROM wishlist_lists WHERE owner = :owner AND deleted = 0 ORDER BY created DESC, rowid DESC`, { ':owner': user.id });
   const handle = config.get('bot_username') || '';
   return { lists, demo, demos, botUsername: /^[a-z\d_]{5,32}$/i.test(handle) ? handle : '' };

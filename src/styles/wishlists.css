@@ -1,0 +1,15 @@
+/* ---------- Подарки ---------- */
+.gifts { list-style: none; margin: 0; padding: 0; }
+.gift { position: relative; min-width: 0; }
+.gift-link { display: flex; text-decoration: none; color: inherit; min-width: 0; }
+.ph {
+  position: relative; overflow: hidden;
+  background: var(--photo-bg);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--subtle);
+}
+.ph img { width: 100%; height: 100%; object-fit: cover; }
+.ph--empty { flex-direction: column; gap: 6px; font-size: 12px; }
+.gift-title { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gift--taken .ph img { opacity: .55; }
+.status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; align-self: flex-start; }

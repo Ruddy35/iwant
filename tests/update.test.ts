@@ -37,9 +37,9 @@ test('updating a production build with a Mini App already open', async t => {
     page.setDefaultTimeout(8000);
     let documents = 0;
     page.on('request', request => { if (request.resourceType() === 'document') documents++; });
-    const url = server.origin + '/?list=demo#launch';
+    const url = server.origin + '/?view=lists#launch';
     await page.goto(url);
-    await page.getByRole('heading', { name: 'Моя обсессия', exact: true }).first().waitFor();
+    await page.getByRole('heading', { name: 'Мои списки', exact: true }).waitFor();
     const entry = page.locator('script[type="module"][src]');
     assert.match(await entry.getAttribute('src') || '', /^\/assets\/previous\//);
     return { page, origin: server.origin, live, url, entry, documents: () => documents };
@@ -70,7 +70,7 @@ test('updating a production build with a Mini App already open', async t => {
     const retained = await chunk;
     assert.equal(retained.status(), 200);
     assert.match(retained.headers()['cache-control'], /immutable/);
-    await page.getByRole('dialog').getByLabel('Название').waitFor();
+    await page.locator('form#editor-form').getByLabel('Название').waitFor();
     assert.equal(documents(), 1);
   });
 
@@ -85,7 +85,7 @@ test('updating a production build with a Mini App already open', async t => {
       missing, page.waitForEvent('domcontentloaded'),
       page.getByRole('button', { name: 'Новый список' }).click(),
     ]);
-    await page.getByRole('heading', { name: 'Моя обсессия', exact: true }).first().waitFor();
+    await page.getByRole('heading', { name: 'Мои списки', exact: true }).waitFor();
     assert.equal(page.url(), url);
     assert.notEqual(await entry.getAttribute('src'), previousEntry);
     assert.equal(documents(), 2);
@@ -101,15 +101,15 @@ test('updating a production build with a Mini App already open', async t => {
   await t.test('an open editor keeps its draft and can save through a deployment', async t => {
     const { page, live, documents } = await openPrevious(t);
     await page.getByRole('button', { name: 'Новый список' }).click();
-    const dialog = page.getByRole('dialog');
+    const name = page.locator('form#editor-form').getByLabel('Название');
     const title = 'Черновик после обновления';
-    await dialog.getByLabel('Название').fill(title);
+    await name.fill(title);
     await cp('dist', live, { recursive: true });
     await rm(join(live, 'assets/previous'), { recursive: true });
-    // Chromium cannot trigger another editor import once the dialog's module is loaded.
+    // Chromium cannot trigger another editor import once its module is loaded.
     await page.evaluate(() => window.dispatchEvent(new Event('vite:preloadError', { cancelable: true })));
-    assert.equal(await dialog.getByLabel('Название').inputValue(), title);
-    await dialog.getByRole('button', { name: 'Сохранить' }).click();
+    assert.equal(await name.inputValue(), title);
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
     await page.getByRole('heading', { name: title, exact: true }).first().waitFor();
     assert.equal(documents(), 1);
     await page.reload();

@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import type { Browser } from 'playwright';
-import { createClient, startServer } from '../tests/harness.ts';
+import { createClient, initData, startServer } from '../tests/harness.ts';
 
 type List = { id: string; title: string };
 type Observation = { readyMs: number; ttfbMs: number; domContentLoadedMs: number;
@@ -141,12 +141,17 @@ async function browserBench(origin: string, fixture: Awaited<ReturnType<typeof s
     args: ['--host-resolver-rules=MAP telegram.org ~NOTFOUND'],
   });
   try {
+    const example = new URL('/?list=example', origin).href;
+    const telegram = new URL(origin);
+    telegram.hash = new URLSearchParams({ tgWebAppData: initData(890204) }).toString();
     const observations = {
-      desktop_demo: await bookend(browser, origin, 'На день рождения'),
+      desktop_home: await bookend(browser, origin, 'Мои списки'),
+      desktop_demo: await bookend(browser, example, 'Новоселье'),
       desktop_long: await bookend(browser, `${origin}/?list=${fixture.long.id}`, fixture.long.title),
-      throttled_demo: await bookend(browser, origin, 'На день рождения', 'mobile'),
+      throttled_home: await bookend(browser, origin, 'Мои списки', 'mobile'),
+      throttled_demo: await bookend(browser, example, 'Новоселье', 'mobile'),
       throttled_long: await bookend(browser, `${origin}/?list=${fixture.long.id}`, fixture.long.title, 'mobile'),
-      desktop_sdk_delay: await bookend(browser, origin, 'На день рождения', 'sdk-delay'),
+      desktop_sdk_delay: await bookend(browser, telegram.href, 'Мои списки', 'sdk-delay'),
     };
     return { chromium: browser.version(), observations };
   } finally {
