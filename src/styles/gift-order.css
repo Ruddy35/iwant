@@ -1,0 +1,56 @@
+/* Брутализм · карточка желания v3: фото — колонка слева на всю высоту строки,
+   действие стоит в колонке текста, под ценой. Строки снова делят общую линию. */
+.t-brut .gifts { row-gap: 0; }
+.t-brut .gift { display: block; position: relative; padding-left: 104px; min-height: 132px; margin-top: -1.5px; }
+.t-brut .gift-link { display: block; }
+.t-brut .gift .ph { position: absolute; left: 0; top: 0; bottom: 0; width: 104px; height: auto; min-height: 0; border-right: 1.5px solid var(--line); }
+.t-brut .gift-body { min-height: 128px; }
+.t-brut .gift-action { border-top: none; padding: 0 14px 14px; gap: 8px; }
+.t-brut .gift-action .btn { flex: 1; height: 40px; min-height: 40px; border-radius: var(--r-btn); font-size: 14px; padding: 0 12px; }
+.t-brut .gift-action .btn--secondary { border: 1.5px solid var(--line); }
+.t-brut .gift--free:has(.gift-action .btn) .gift-meta .status { display: none; }
+.t-brut .gift:has(.gift-action .btn) .gift-body { min-height: 0; padding-bottom: 10px; }
+.t-brut .gift .inline-msg { margin: 0 14px 14px; }
+
+/* ---------- Забронированное: фото «гаснет», на нём метка ---------- */
+.iw .ph { position: relative; }
+.gift--reserved .ph img, .gift--taken .ph img, .ph--reserved img, .ph--taken img { filter: grayscale(1) contrast(.92); opacity: .45; }
+.gift--reserved .gift-title, .gift--taken .gift-title, .gift--reserved .price, .gift--taken .price { color: var(--muted); }
+.ph__flag { position: absolute; z-index: 1; pointer-events: none; white-space: nowrap; }
+.t-glam .ph__flag { left: 10px; bottom: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(42,31,34,.82); color: #fff; font: 700 11px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+.t-glam .ph__flag--mine { background: var(--accent); color: var(--on-accent); }
+.t-glam .ph--hero .ph__flag { left: 14px; bottom: 14px; font-size: 12px; padding: 8px 12px; }
+.t-brut .ph__flag { left: 0; right: 0; bottom: 0; padding: 6px 4px; background: var(--text); color: var(--bg); font: 500 10px/1.2 var(--font-num); text-transform: uppercase; text-align: center; letter-spacing: .04em; }
+.t-brut .ph__flag--mine { background: var(--accent); color: var(--on-accent); }
+.t-brut .ph--hero .ph__flag { font-size: 12px; padding: 9px; }
+.t-brut .gift--taken .ph, .t-brut .gift--reserved .ph { background: var(--surface) repeating-linear-gradient(135deg, transparent 0 9px, var(--surface-2) 9px 10px); }
+
+/* ---------- Порядок желаний: перетаскивание ---------- */
+.list-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: -6px; }
+.list-tools__hint { font-size: 13px; color: var(--subtle); }
+.t-brut .list-tools__hint { font-family: var(--font-num); font-size: 11px; text-transform: uppercase; }
+.list-tools.is-on .list-tools__hint { color: var(--text); font-weight: 600; }
+.reorder { position: absolute; z-index: 3; display: flex; align-items: center; }
+.t-glam .reorder { top: 6px; right: 6px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 2px 10px rgba(42,31,34,.12); }
+.t-brut .reorder { top: -1.5px; right: -1.5px; background: var(--surface); border: 1.5px solid var(--line); }
+.reorder .icon-btn { width: 40px; height: 44px; }
+.reorder .icon-btn[disabled] { opacity: .3; cursor: default; background: transparent; }
+.drag-handle { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; color: var(--text); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; border-radius: var(--r-btn); }
+.drag-handle:active { cursor: grabbing; }
+.gift.is-reorder { -webkit-user-select: none; user-select: none; }
+.gift.is-reorder .gift-link { cursor: default; }
+.gift.is-dragging { z-index: 10; transition: none; }
+.t-glam .gift.is-dragging { filter: drop-shadow(0 18px 28px rgba(42,31,34,.28)); }
+.t-brut .gift.is-dragging { box-shadow: 8px 8px 0 var(--text); }
+.gift { transition: transform .15s; }
+.gift.is-over { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.t-brut .gift.is-over { outline-offset: -4px; }
+
+/* Гламур: метка брони по центру фото, фото гаснет сильнее */
+.t-glam .gift--reserved .ph img, .t-glam .gift--taken .ph img, .t-glam .ph--reserved img, .t-glam .ph--taken img { opacity: .35; }
+.t-glam .gift .ph__flag { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); padding: 8px 14px; font-size: 12px; }
+.t-glam .gift .ph__flag--mine { top: auto; bottom: 10px; transform: translateX(-50%); }
+/* Брутализм: в режиме порядка управление — колонка у правого края, текст не перекрывается */
+.t-brut .gift.is-reorder .gift-body { padding-right: 58px; }
+.t-brut .reorder { top: -1.5px; right: -1.5px; bottom: -1.5px; flex-direction: column; justify-content: center; border-top: none; border-bottom: none; }
+.t-brut .reorder .icon-btn, .t-brut .reorder .drag-handle { width: 44px; height: 40px; }

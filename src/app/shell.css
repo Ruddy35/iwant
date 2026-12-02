@@ -1,39 +1,146 @@
-.shell, .list-primary-bar {
-  --page-pad: 20px;
-  width: 100%; max-width: 720px; margin-inline: auto;
-  padding-left: calc(var(--page-pad) + var(--safe-left));
-  padding-right: calc(var(--page-pad) + var(--safe-right));
+/* Каркас, общие компоненты и состояния. Форма компонентов уточняется в glam.css и brut.css. */
+
+.iw, .iw *, .iw *::before, .iw *::after { box-sizing: border-box; }
+.iw { position: relative; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; container: device / inline-size; }
+/* :where() обнуляет специфичность, иначе этот сброс перебивал цвет и начертание кнопок */
+:where(.iw) img { display: block; max-width: 100%; }
+:where(.iw) :where(button, input, textarea) { font: inherit; color: inherit; }
+:where(.iw) a { color: inherit; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.iw :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.t-brut :focus-visible { outline-width: 3px; }
+
+/* ---------- Безопасные зоны ----------
+   --sa-*  — системные отступы (статус-бар, вырез, жестовая зона): Telegram safeAreaInset
+   --csa-top — зона кнопок Telegram в полноэкранном режиме: contentSafeAreaInset.top (46 на iOS и Android)
+   В Telegram значения приходят из CSS-переменных telegram-web-app.js, в эмуляторе — из пресета устройства. */
+
+/* ---------- Каркас ---------- */
+.viewport {
+  position: absolute; inset: 0;
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
-.topbar { padding-top: calc(var(--safe-top) + 8px); }
-.topbar-inner { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.topbar nav button, .topbar .new-list {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px;
-  padding: 6px 8px; background: transparent; border: 0; border-radius: var(--r-btn); color: var(--muted); font-size: 13px; font-weight: 500;
+.app { min-height: 100%; }
+.screen {
+  --pad: 20px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-left: var(--sa-left);
+  padding-right: var(--sa-right);
 }
-.topbar nav button.current { background: transparent; color: var(--text); font-weight: 700; }
-.topbar nav button:hover, .topbar .new-list:hover { color: var(--accent); background: var(--muted-surface); }
-.topbar .new-list { text-decoration: underline; text-underline-offset: 4px; }
-.topbar:has(+ main .collection) .new-list { display: none; }
-main.shell { padding-top: 18px; padding-bottom: calc(32px + var(--safe-bottom)); }
-main.shell:has(.list-primary-bar) { padding-bottom: calc(94px + var(--safe-bottom)); }
-.list-primary-bar {
-  position: fixed; z-index: 2; inset: auto 0 0; padding-top: 12px; padding-bottom: calc(12px + var(--safe-bottom));
-  border-top: var(--bw, 1px) solid var(--line); background: var(--bg);
+.screen__body {
+  flex: 1;
+  padding: 12px var(--pad) 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
 }
-.list-primary-bar .button { width: 100%; min-height: 48px; }
-body:has(.list-primary-bar) .toast { bottom: calc(80px + var(--safe-bottom)); }
-:root[data-design='brut'] :is(.shell, .list-primary-bar) { --page-pad: 16px; }
-:root[data-design='brut'] .topbar nav button, :root[data-design='brut'] .topbar .new-list { font-family: var(--display); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
-:root[data-design='brut'] .topbar nav button.current { text-decoration: underline; text-underline-offset: 4px; }
-:root[data-design='brut'] .list-primary-bar .button { justify-content: flex-start; }
-@media (max-width: 399px) {
-  .topbar-inner { gap: 0; }
-  .topbar nav button, .topbar .new-list { padding-inline: 5px; font-size: 12px; }
-  .topbar nav svg { display: none; }
+.screen__body > h1:focus, .head h1:focus { outline: none; }
+
+/* ---------- Шапка приложения ----------
+   Высота = статус-бар + ряд кнопок Telegram. Кнопки рисует Telegram поверх, поэтому
+   своих действий здесь нет — только компактный заголовок по центру ряда, который
+   появляется, когда крупный заголовок уехал под шапку. */
+.appbar {
+  position: sticky; top: 0; z-index: 20;
+  flex: none;
+  height: calc(var(--sa-top) + var(--csa-top));
+  margin: 0 calc(-1 * var(--sa-right)) 0 calc(-1 * var(--sa-left));
+  pointer-events: none;
 }
-@media (min-width: 720px) {
-  .shell, .list-primary-bar, :root[data-design='brut'] :is(.shell, .list-primary-bar) { --page-pad: 32px; }
-  .topbar { padding-top: calc(var(--safe-top) + 16px); }
-  main.shell { padding-top: 22px; }
+.appbar__bg {
+  position: absolute; inset: 0;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px);
+  border-bottom: var(--bw) solid var(--line);
+  opacity: 0; transition: opacity .18s;
 }
+.appbar__title {
+  position: absolute; left: 50%; top: calc(var(--sa-top) + 8px);
+  transform: translate(-50%, 4px);
+  height: 30px; line-height: 30px;
+  max-width: calc(100% - 2 * var(--pill-room, 118px));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--font-ui); font-size: 15px; font-weight: 600; color: var(--text);
+  opacity: 0; transition: opacity .18s, transform .18s;
+}
+.is-scrolled .appbar__bg { opacity: 1; }
+.is-scrolled .appbar__title { opacity: 1; transform: translate(-50%, 0); }
+.t-brut .appbar__title { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .04em; font-size: 15px; }
+.t-brut .appbar__bg { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-width: 1.5px; }
+
+
+.head { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--subtle); margin: 0; }
+.title { margin: 0; font-family: var(--font-display); }
+.note { margin: 0; color: var(--muted); max-width: 46ch; overflow-wrap: anywhere; }
+.meta { font-size: 13px; color: var(--subtle); }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row--between { justify-content: space-between; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- Нижняя панель действия ----------
+   Прилипает к низу видимой области и поднимается над клавиатурой (viewport Telegram
+   сжимается). Над жестовой зоной — отступ safeAreaInset.bottom. */
+.bar {
+  position: sticky; bottom: 0; z-index: 15;
+  margin: 0 calc(-1 * var(--sa-right)) 0 calc(-1 * var(--sa-left));
+  padding: 12px calc(var(--pad) + var(--sa-right)) max(12px, calc(var(--sa-bottom) + 6px)) calc(var(--pad) + var(--sa-left));
+  background: var(--bg);
+  border-top: var(--bw) solid var(--line);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.bar__status { font-size: 13px; color: var(--muted); margin: 0; }
+
+.ic { stroke-linecap: var(--cap, round); stroke-linejoin: var(--join, round); }
+.iw.t-brut { --cap: square; --join: miter; }
+
+.inline-msg {
+  display: flex; gap: 8px; align-items: flex-start;
+  margin: 8px 0 0; padding: 10px 12px;
+  font-size: 13px; line-height: 1.4; font-weight: 600;
+  color: var(--text); background: var(--surface);
+  border: var(--bw) solid var(--danger); border-radius: var(--r-field);
+}
+.inline-msg svg { color: var(--danger); flex: none; margin-top: 1px; }
+.inline-msg:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.iw {
+  --sa-top: env(safe-area-inset-top, 0px);
+  --sa-right: env(safe-area-inset-right, 0px);
+  --sa-bottom: env(safe-area-inset-bottom, 0px);
+  --sa-left: env(safe-area-inset-left, 0px);
+  --csa-top: 0px;
+  height: 100dvh;
+}
+
+.tg-fullscreen .iw {
+  --sa-top: max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px));
+  --sa-right: max(env(safe-area-inset-right, 0px), calc(var(--tg-safe-area-inset-right, 0px) + var(--tg-content-safe-area-inset-right, 0px)));
+  --sa-bottom: max(env(safe-area-inset-bottom, 0px), calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
+  --sa-left: max(env(safe-area-inset-left, 0px), calc(var(--tg-safe-area-inset-left, 0px) + var(--tg-content-safe-area-inset-left, 0px)));
+  --csa-top: var(--tg-content-safe-area-inset-top, 46px);
+}
+
+.iw.in-telegram { height: var(--tg-viewport-height, 100dvh); }
+
+.web-back {
+  position: sticky; top: var(--sa-top); z-index: 21;
+  align-self: start; margin: 4px var(--pad) 0;
+  background: var(--bg);
+}
+
+.not-found { padding-top: 12vh; }
+.not-found .stack { width: 100%; max-width: 320px; margin-top: 8px; }
+
+.appbar__title { visibility: hidden; }
+.tg-fullscreen .appbar__title { visibility: visible; }

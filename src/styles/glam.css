@@ -1,0 +1,73 @@
+/* Гламур: редакционная подача, воздух вокруг фото, мягкость через пропорции. */
+
+.t-glam .title { font-weight: 500; font-size: 42px; line-height: 1.02; letter-spacing: -.005em; overflow-wrap: anywhere; }
+.t-glam .title--md { font-size: 32px; line-height: 1.08; }
+.t-glam h2.title { font-size: 28px; line-height: 1.1; }
+.t-glam .btn--text { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+.t-glam .btn--text:hover { text-decoration-color: var(--accent); }
+.t-glam .price { font-family: var(--font-num); font-style: italic; font-size: 21px; line-height: 1.1; }
+
+/* Фильтры — подчёркнутые вкладки */
+.t-glam .tabs { gap: 22px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.t-glam .tab { padding: 12px 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--subtle); font-weight: 500; font-size: 14px; white-space: nowrap; }
+.t-glam .tab[aria-pressed="true"] { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); }
+
+/* Подарки — две колонки, карточка без рамки */
+.t-glam .gifts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 16px; row-gap: 30px; }
+.t-glam .gift { display: flex; flex-direction: column; }
+.t-glam .gift-link { flex-direction: column; gap: 10px; border-radius: var(--r-photo); }
+.t-glam .gift .ph { aspect-ratio: 4 / 5; border-radius: var(--r-photo); }
+.t-glam .gift .ph--empty { background: var(--surface); border: 1px dashed var(--line-strong); }
+.t-glam .gift-link:active .ph img { opacity: .86; }
+.t-glam .gift-idx { display: none; }
+.t-glam .gift-body { display: flex; flex-direction: column; gap: 4px; }
+.t-glam .gift-title { font-size: 14px; line-height: 1.38; font-weight: 500; }
+.t-glam .gift-meta { display: flex; flex-direction: column; gap: 6px; }
+.t-glam .gift-more { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.t-glam .gift-action { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.t-glam .gift-action .btn { width: 100%; }
+
+/* Статус: форма метки + слово */
+.t-glam .status { color: var(--muted); font-weight: 500; }
+.t-glam .mark { width: 8px; height: 8px; flex: none; border-radius: 50%; border: 1.3px solid currentColor; }
+.t-glam .status--reserved { color: var(--accent); font-weight: 600; }
+.t-glam .status--reserved .mark { background: currentColor; }
+.t-glam .status--mine { color: var(--accent); font-weight: 700; }
+.t-glam .status--mine .mark { border-radius: 0; transform: rotate(45deg); background: currentColor; width: 8px; height: 8px; }
+.t-glam .status--taken { color: var(--text); font-weight: 600; }
+.t-glam .status--taken .mark { background: var(--subtle); border-color: var(--subtle); }
+
+/* Мои списки */
+.t-glam .lists { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.t-glam .list-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.t-glam .list-row__ph { width: 64px; height: 80px; border-radius: 12px; overflow: hidden; background: var(--photo-bg); }
+.t-glam .list-row__ph img { width: 100%; height: 100%; object-fit: cover; }
+.t-glam .list-row__title { font-family: var(--font-display); font-size: 24px; line-height: 1.1; font-weight: 500; }
+.t-glam .list-row__note { font-size: 13px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.t-glam .list-row__count { font-size: 13px; color: var(--subtle); }
+.t-glam .demo-entry { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; background: var(--surface); text-decoration: none; }
+
+/* Карточка желания */
+.t-glam .detail { display: flex; flex-direction: column; gap: 20px; }
+.t-glam .detail .ph--hero { aspect-ratio: 4 / 5; max-height: 62dvh; border-radius: var(--r-photo); }
+.t-glam .detail .ph--hero.ph--empty { background: var(--surface); border: 1px dashed var(--line-strong); }
+.t-glam .detail .price { font-size: 28px; }
+.t-glam .shop-link { color: var(--accent); font-weight: 600; text-underline-offset: 4px; }
+
+/* Редактор: фото */
+.t-glam .photo-box { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; }
+.t-glam .photo-box .ph { aspect-ratio: 4 / 5; border-radius: 12px; }
+.t-glam .photo-box .ph--empty { background: var(--surface); border: 1px dashed var(--line-strong); }
+.t-glam .candidate { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--surface); }
+.t-glam .candidate .ph { aspect-ratio: 4 / 5; border-radius: 10px; }
+
+/* История */
+.t-glam .event { border-bottom: 1px solid var(--line); }
+.t-glam .avatar { border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-family: var(--font-display); font-size: 20px; font-weight: 600; }
+.t-glam .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.t-glam .chip { min-height: 40px; padding: 0 14px; border-radius: var(--r-chip); border: 1px solid var(--line-strong); background: transparent; cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.t-glam .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+
+/* Лист и выбор оформления */
+.t-glam .sheet h2 { font-family: var(--font-display); font-weight: 500; font-size: 30px; line-height: 1.05; }
+.t-glam .thumb { border-radius: 16px; }

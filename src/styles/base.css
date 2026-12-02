@@ -17,34 +17,13 @@
 
 :root {
   color-scheme: light;
-  font-family: var(--body);
-  font-weight: 500;
-  color: var(--ink);
-  background: var(--canvas);
-  --gutter: clamp(16px, 4.75vw, 48px);
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
+  --canvas: var(--bg);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
 }
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
-}
-
-:root.tg-fullscreen {
-  --safe-top: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
-  --safe-bottom: max(env(safe-area-inset-bottom, 0px), calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
-  --safe-left: max(env(safe-area-inset-left, 0px), calc(var(--tg-safe-area-inset-left, 0px) + var(--tg-content-safe-area-inset-left, 0px)));
-  --safe-right: max(env(safe-area-inset-right, 0px), calc(var(--tg-safe-area-inset-right, 0px) + var(--tg-content-safe-area-inset-right, 0px)));
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; min-width: 0; min-height: 100dvh; padding-bottom: var(--safe-bottom); }
-button, input, textarea, select { font: inherit; }
+:root[data-theme='dark'] { color-scheme: dark; }
+body { margin: 0; min-width: 0; }
 button { cursor: pointer; }
-button:disabled { cursor: wait; opacity: .61; }
-a { color: inherit; }
-h1, h2, h3, p { margin: 0; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-[hidden] { display: none !important; }
+button:disabled { cursor: default; }

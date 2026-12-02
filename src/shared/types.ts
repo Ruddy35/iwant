@@ -26,6 +26,7 @@ export interface ListSummary {
   title: string;
   note: string;
   count: number;
+  cover?: string;
 }
 
 export interface HomeResponse {
