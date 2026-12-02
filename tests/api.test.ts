@@ -162,7 +162,7 @@ test('HTTP API and SQLite persistence', async t => {
     ]);
     const retry = await save(body);
     assert.deepEqual(ids(retry), wishIds);
-    assert.equal((await owner.json<HomeResponse>('/home')).lists.find(item => item.id === created.id)?.cover, retry.wishes[0].image);
+    assert.equal((await owner.json<HomeResponse>('/home')).lists.find(item => item.id === created.id)?.cover, retry.wishes.find(wish => wish.image)?.image);
     assert.equal(retry.wishes[0].title, 'Новое название');
     assert.equal(retry.wishes[0].date, date);
     const shared = (await guest.json<HomeResponse>('/home?include=list&list=' + created.id)).selected!;

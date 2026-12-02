@@ -206,7 +206,7 @@ test('owner reorders the latest wish records and concurrent order changes confli
   ]);
   const retry = await order(payload);
   assert.deepEqual(ids(retry), wishIds);
-  assert.equal((await call<HomeResponse>(owner, 'GET', '/home')).lists.find(item => item.id === sample.id)?.cover, retry.wishes[0].image);
+  assert.equal((await call<HomeResponse>(owner, 'GET', '/home')).lists.find(item => item.id === sample.id)?.cover, retry.wishes.find(wish => wish.image)?.image);
   assert.equal(retry.wishes.at(-1)?.title, 'Новое название');
   assert.equal(retry.wishes.at(-1)?.date, '2111-12-31');
   const raw = await db.get<{ value: string }>(
