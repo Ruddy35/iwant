@@ -4,9 +4,10 @@ const looks = ['editorial', 'gallery', 'compact'] as const;
 const tones = ['rose', 'blue'] as const;
 // v0.5.1 also wrote -1 when no request had reached JEV. Only resolve retries it.
 const legacyUnconfirmedAttempt = -1;
-const previousUncertainAttempt = -2;
+const v052UncertainAttempt = -2;
 // Outside the JavaScript timestamp range. Older servers leave positive outcomes alone.
-const confirmedUncertainAttempt = Number.MAX_SAFE_INTEGER;
+const v053UncertainAttempt = Number.MAX_SAFE_INTEGER;
+const binaryTieAttempt = Number.MAX_SAFE_INTEGER - 1;
 const leaseMs = 60_000;
 
 export type Look = typeof looks[number];
@@ -48,8 +49,8 @@ export async function saveManual(user: string, look: Look, tone: Tone) {
 }
 
 export function attemptStatus(attemptedAt: number, action: SuggestionAction = 'resolve') {
-  if (attemptedAt === confirmedUncertainAttempt) return 'uncertain';
-  if (attemptedAt === previousUncertainAttempt) return action === 'suggest' ? 'uncertain' : null;
+  if (attemptedAt === binaryTieAttempt) return 'uncertain';
+  if (attemptedAt === v052UncertainAttempt || attemptedAt === v053UncertainAttempt) return action === 'suggest' ? 'uncertain' : null;
   if (attemptedAt === legacyUnconfirmedAttempt) return action === 'suggest' ? 'unavailable' : null;
   if (attemptedAt > 0) return 'unavailable';
   if (attemptedAt < 0 && -attemptedAt > Date.now() - leaseMs) return 'pending';
@@ -62,10 +63,12 @@ export async function claimSuggestion(user: string, action: SuggestionAction) {
   const result = await db.run(
     'INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES (:user, :claim) '
       + 'ON CONFLICT(user_id) DO UPDATE SET attempted_at = excluded.attempted_at '
-      + "WHERE tone = '' AND (attempted_at BETWEEN :retryFrom AND 0 OR attempted_at < :previousUncertain AND attempted_at >= :expired)",
+      + "WHERE tone = '' AND (attempted_at BETWEEN :retryFrom AND 0 OR attempted_at = :retryPositive "
+      + "OR attempted_at < :previousUncertain AND attempted_at >= :expired)",
     {
-      ':user': user, ':claim': claim, ':retryFrom': action === 'resolve' ? previousUncertainAttempt : 0,
-      ':previousUncertain': previousUncertainAttempt, ':expired': -(now - leaseMs),
+      ':user': user, ':claim': claim, ':retryFrom': action === 'resolve' ? v052UncertainAttempt : 0,
+      ':retryPositive': action === 'resolve' ? v053UncertainAttempt : null,
+      ':previousUncertain': v052UncertainAttempt, ':expired': -(now - leaseMs),
     },
   );
   return result.rowsAffected === 1 ? claim : null;
@@ -73,7 +76,7 @@ export async function claimSuggestion(user: string, action: SuggestionAction) {
 
 export async function finishSuggestion(user: string, claim: number, result: Suggestion, action: SuggestionAction) {
   let finishedAt = Date.now();
-  if (result === 'uncertain') finishedAt = confirmedUncertainAttempt;
+  if (result === 'uncertain') finishedAt = binaryTieAttempt;
   if (result === 'unavailable') finishedAt = action === 'resolve' ? 0 : legacyUnconfirmedAttempt;
   await db.run(
     "UPDATE wishlist_appearance SET tone = :tone, attempted_at = :finished WHERE user_id = :user AND attempted_at = :claim AND tone = ''",
