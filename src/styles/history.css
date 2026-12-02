@@ -6,3 +6,4 @@
 .event__sub { font-size: 12px; color: var(--subtle); margin-top: 3px; }
 .event__time { font-size: 12px; color: var(--subtle); }
 .day { font-size: 12px; font-weight: 600; color: var(--subtle); padding: 14px 0 2px; }
+.chip { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }

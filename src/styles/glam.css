@@ -65,7 +65,7 @@
 .t-glam .event { border-bottom: 1px solid var(--line); }
 .t-glam .avatar { border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-family: var(--font-display); font-size: 20px; font-weight: 600; }
 .t-glam .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
-.t-glam .chip { min-height: 40px; padding: 0 14px; border-radius: var(--r-chip); border: 1px solid var(--line-strong); background: transparent; cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.t-glam .chip { min-height: 40px; padding: 0 14px; border-radius: var(--r-chip); border: 1px solid var(--line-strong); background: transparent; cursor: pointer; font-size: 13px; font-weight: 500; flex: 0 0 auto; }
 .t-glam .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; background: var(--accent-soft); }
 
 /* Лист и выбор оформления */

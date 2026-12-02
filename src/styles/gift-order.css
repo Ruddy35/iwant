@@ -1,9 +1,9 @@
 /* Брутализм · карточка желания v3: фото — колонка слева на всю высоту строки,
    действие стоит в колонке текста, под ценой. Строки снова делят общую линию. */
 .t-brut .gifts { row-gap: 0; }
-.t-brut .gift { display: block; position: relative; padding-left: 104px; min-height: 132px; margin-top: -1.5px; }
+.t-brut .gift { --gift-photo-width: 104px; display: block; position: relative; padding-left: var(--gift-photo-width); min-height: 132px; margin-top: -1.5px; }
 .t-brut .gift-link { display: block; }
-.t-brut .gift .ph { position: absolute; left: 0; top: 0; bottom: 0; width: 104px; height: auto; min-height: 0; border-right: 1.5px solid var(--line); }
+.t-brut .gift .ph { position: absolute; left: 0; top: 0; bottom: 0; width: var(--gift-photo-width); height: auto; min-height: 0; border-right: 1.5px solid var(--line); }
 .t-brut .gift-body { min-height: 128px; }
 .t-brut .gift-action { border-top: none; padding: 0 14px 14px; gap: 8px; }
 .t-brut .gift-action .btn { flex: 1; height: 40px; min-height: 40px; border-radius: var(--r-btn); font-size: 14px; padding: 0 12px; }
@@ -11,6 +11,10 @@
 .t-brut .gift--free:has(.gift-action .btn) .gift-meta .status { display: none; }
 .t-brut .gift:has(.gift-action .btn) .gift-body { min-height: 0; padding-bottom: 10px; }
 .t-brut .gift .inline-msg { margin: 0 14px 14px; }
+@container device (max-width: 359px) {
+  .t-brut .gift { --gift-photo-width: 88px; }
+  .t-brut .gift-action .btn { min-width: 0; height: auto; padding: 5px 6px; gap: 4px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+}
 
 /* ---------- Забронированное: фото «гаснет», на нём метка ---------- */
 .iw .ph { position: relative; }

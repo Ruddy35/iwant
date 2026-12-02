@@ -17,10 +17,17 @@
     next = type;
     dialog.close();
   }
+
+  function afterClose() {
+    const selected = wish;
+    const action = next;
+    onClose();
+    if (action && selected) onOpen(action, selected);
+  }
 </script>
 
 <dialog class="scrim" aria-labelledby="wish-menu-title" bind:this={dialog}
-  onclose={() => { onClose(); if (next) onOpen(next, wish); }}
+  onclose={afterClose}
   onclick={event => { if (event.target === dialog) close(); }}>
   <div class="sheet">
     <h2 id="wish-menu-title">{wish.title}</h2>
