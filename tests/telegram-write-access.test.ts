@@ -103,7 +103,7 @@ test('the native Telegram back button closes each layer before navigating to My 
   const original = await order();
   assert.equal(original.length, 2);
   await page.getByRole('button', { name: 'Выше: ' + original[1] }).click();
-  assert.deepEqual(await order(), original.toReversed());
+  assert.deepEqual(await order(), [...original].reverse());
   await pressTelegramBack(page);
   await page.getByRole('button', { name: 'Порядок', exact: true }).waitFor();
   assert.deepEqual(await order(), original);
