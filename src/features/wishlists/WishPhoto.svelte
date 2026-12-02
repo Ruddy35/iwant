@@ -19,13 +19,13 @@
   const sample = $derived(image?.match(/^\/demo\/(headphones|watch|backpack)\.webp$/)?.[1]);
   const srcset = $derived(sample ? `/demo/${sample}-480.webp 480w, ${image} 800w` : undefined);
 
-  function loaded(event: Event & { currentTarget: HTMLImageElement }) {
-    const source = event.currentTarget.dataset.source;
+  function loaded(event: Event) {
+    const source = event.currentTarget instanceof HTMLImageElement ? event.currentTarget.dataset.source : undefined;
     if (source) onLoad?.(source);
   }
 
-  function broken(event: Event & { currentTarget: HTMLImageElement }) {
-    failed = event.currentTarget.dataset.source || '';
+  function broken(event: Event) {
+    if (event.currentTarget instanceof HTMLImageElement) failed = event.currentTarget.dataset.source || '';
   }
 </script>
 

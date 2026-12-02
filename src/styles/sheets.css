@@ -10,6 +10,7 @@
 }
 .sheet h2 { margin: 0; }
 .sheet p { margin: 0; color: var(--muted); }
+.sheet h2, .sheet p { overflow-wrap: anywhere; }
 .sheet__actions { display: flex; flex-direction: column; gap: 8px; }
 @container device (min-width: 720px) {
   .scrim { align-items: center; }

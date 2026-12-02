@@ -243,8 +243,8 @@
 
   async function openModal(type: ModalType, item: Wishlist | Wish | null = null) {
     if (choosingDesign || resolvingDesign) return;
-    if (type === 'details' && list && item && 'price' in item) {
-      navigate(route.id ?? list.id, 'detail', item.id);
+    if (type === 'details') {
+      if (list && item && 'price' in item) navigate(route.id ?? list.id, 'detail', item.id);
       return;
     }
     const current = ++modalRequest;
@@ -339,8 +339,8 @@
       {/if}
 
       {#if Editor}
-        <Editor bind:this={editor} bind:list bind:modal hasNativeBack={Boolean(backButton)} {shareLink} {notice} {notify}
-          onShowList={showList} onDeleteList={removeList} onViewWish={wish => record(wish, 'view')} onOutbound={outbound}
+        <Editor bind:this={editor} bind:list bind:modal {shareLink} {notify}
+          onShowList={showList} onDeleteList={removeList}
           onReservationConflict={(wishId, message) => reservationIssue = { wishId, message }} />
       {/if}
     </main>

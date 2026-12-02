@@ -10,24 +10,20 @@
   import PreviewEditor from './PreviewEditor.svelte';
 
   type ModalItem = Wishlist | Wish;
+  type EditorMode = Exclude<ModalType, 'details'>;
   type Sheet = 'reserve' | 'share' | 'deleteWish' | 'deleteList';
 
   interface Props {
     list: Wishlist | null;
     modal: ModalType | '';
-    hasNativeBack: boolean;
     shareLink: string;
-    notice: string;
     notify: (message: string) => void;
     onShowList: (list: Wishlist, resetFilter?: boolean) => void;
     onDeleteList: (id: string) => void;
-    onViewWish: (wish: Wish) => void;
-    onOutbound: (event: MouseEvent, wish: Wish) => void;
     onReservationConflict?: (wishId: string, message: string) => void;
   }
 
-  let { list = $bindable(), modal = $bindable(), shareLink, notify, onShowList, onDeleteList,
-    onViewWish, onReservationConflict }: Props = $props();
+  let { list = $bindable(), modal = $bindable(), shareLink, notify, onShowList, onDeleteList, onReservationConflict }: Props = $props();
   let editing = $state.raw<ModalItem | null>(null);
   let form = $state<EditorForm>({});
   let confirmation = $state<'deleteWish' | 'deleteList' | ''>('');
@@ -46,13 +42,8 @@
   let previewTitle = $state('');
   let errorPanel = $state<HTMLDivElement>();
 
-  export async function open(type: ModalType, item: ModalItem | null = null) {
+  export async function open(type: EditorMode, item: ModalItem | null = null) {
     if (saving || imageBusy) return;
-    if (type === 'details') {
-      if (item && 'price' in item) onViewWish(item);
-      return;
-    }
-    if (type === 'order') return;
     if (type === 'reserve' && (!item || !('price' in item) || list?.demo || (item.reserved && !item.mine))) return;
     editing = item;
     form = item ? { title: item.title, note: item.note } : {};

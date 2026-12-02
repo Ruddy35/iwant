@@ -73,7 +73,7 @@
   font-family: var(--font-ui); font-size: 15px; font-weight: 600; color: var(--text);
   opacity: 0; transition: opacity .18s, transform .18s;
 }
-.is-scrolled .appbar__bg { opacity: 1; }
+.has-bg .appbar__bg { opacity: 1; }
 .is-scrolled .appbar__title { opacity: 1; transform: translate(-50%, 0); }
 .t-brut .appbar__title { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .04em; font-size: 15px; }
 .t-brut .appbar__bg { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-width: 1.5px; }
@@ -82,6 +82,8 @@
 .head { display: flex; flex-direction: column; gap: 10px; }
 .eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--subtle); margin: 0; }
 .title { margin: 0; font-family: var(--font-display); }
+.title, .price, .list-row__title, .list-row__note { overflow-wrap: anywhere; }
+.detail__row dd { min-inline-size: 0; overflow-wrap: anywhere; }
 .note { margin: 0; color: var(--muted); max-width: 46ch; overflow-wrap: anywhere; }
 .meta { font-size: 13px; color: var(--subtle); }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

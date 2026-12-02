@@ -26,6 +26,10 @@
 .t-brut .cells .btn { border: none; border-radius: 0; height: 48px; justify-content: center; font-size: 13px; padding: 0 6px; gap: 6px; color: var(--text); background: var(--surface); }
 .t-brut .cells .btn + .btn { border-left: 1.5px solid var(--line); }
 .t-brut .cells .btn:hover, .t-brut .cells .btn:active { background: var(--surface-2); }
+@container device (max-width: 359px) {
+  .t-brut .cells .btn { padding-inline: 2px; gap: 3px; font-size: 12px; letter-spacing: 0; }
+  .t-brut .cells .btn .ic { flex: 0 0 12px; width: 12px; }
+}
 .t-glam .cells { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .t-glam .cells .btn--text { padding: 0 8px; }
 .t-glam .cells .btn--accent-outline { margin-right: 6px; }
