@@ -100,7 +100,9 @@
     if (type === 'list' || type === 'wish') {
       if (!form.title?.trim()) {
         titleError = 'Без названия не сохранить';
-        titleInput?.focus();
+        await tick();
+        titleInput?.focus({ preventScroll: true });
+        titleInput?.closest('.field')?.scrollIntoView({ block: 'center' });
         return;
       }
       if (type === 'wish' && !preview?.validate()) return;

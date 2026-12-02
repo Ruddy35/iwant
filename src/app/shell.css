@@ -24,6 +24,8 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
+  scroll-padding-top: calc(var(--sa-top) + var(--csa-top) + 12px);
+  scroll-padding-bottom: calc(var(--sa-bottom) + 68px);
 }
 .app { min-height: 100%; }
 .screen {
