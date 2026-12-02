@@ -138,9 +138,17 @@ test('parallel suggestions pay once and a manual selection wins an in-flight req
   assert.equal(jevFixture.calls[0].headers['TypeSafe-Danger-Zone-Images'], undefined);
 });
 
+test('both tones require a probability of 0.67, a margin of 0.35 and confidence of 0.45', () => {
+  assert.equal(interpretation(answer('male', .67, .32, .01, .45)), 'blue');
+  assert.equal(interpretation(answer('female', .01, .67, .32, .45)), 'rose');
+  assert.equal(interpretation(answer('male', .6699, .2, .1301)), 'uncertain');
+  assert.equal(interpretation(answer('female', .3201, .67, .0099)), 'uncertain');
+  assert.equal(interpretation(answer('male', .67, .01, .32, .4499)), 'uncertain');
+});
+
 test('valid uncertainty is distinct from unusable provider output', () => {
   assert.equal(interpretation(answer('male', .96, .02, .02)), 'blue');
-  for (const result of [answer('unknown', .01, .01, .98), answer('female', .13, .85, .02), answer('female', .02, .96, .02, .2)]) {
+  for (const result of [answer('unknown', .01, .01, .98), answer('female', .02, .96, .02, .2)]) {
     assert.equal(interpretation(result), 'uncertain');
   }
   for (const result of [null, {}, answer('unknown', .9, .05, .05), answer('male', .02, .96, .02),
@@ -228,6 +236,33 @@ test('resolve rechecks v0.5.1 uncertainty once, preserving selected themes and l
   assert.equal(jevFixture.calls.length, 1);
 });
 
+test('only resolve retries v0.5.2 uncertainty and stores the result under the new threshold', async () => {
+  await enableJev();
+  await db.run("INSERT INTO wishlist_appearance (user_id, look, tone, attempted_at) VALUES "
+    + "('telegram:2022', 'gallery', '', -2), ('telegram:2023', 'compact', 'rose', -2), ('telegram:2024', 'gallery', '', -2)");
+  const account = context(2022);
+  const gallery = { ...defaults, look: 'gallery' };
+  assert.deepEqual(await appearance(get, account), gallery);
+  assert.deepEqual(await appearance(suggest, account), gallery);
+  assert.deepEqual(await appearance(resolve, context(2023)), { ...defaults, look: 'compact', tone: 'rose', status: 'selected' });
+  assert.deepEqual(jevFixture.chatReads, []);
+
+  jevFixture.bio = 'Example bio';
+  jevFixture.response = answer('male', .67, .32, .01, .45);
+  const selected = { ...gallery, tone: 'blue', status: 'selected' };
+  assert.deepEqual(await appearance(resolve, account), selected);
+  assert.deepEqual(await appearance(resolve, account), selected);
+
+  jevFixture.response = answer('unknown', .1, .1, .8);
+  const uncertain = { ...gallery, status: 'uncertain' };
+  assert.deepEqual(await appearance(resolve, context(2024)), uncertain);
+  assert.deepEqual(await appearance(resolve, context(2024)), uncertain);
+  assert.deepEqual(await appearance(get, context(2024)), gallery);
+  assert.deepEqual(await appearance(suggest, context(2024)), gallery);
+  assert.deepEqual(jevFixture.chatReads, [2022, 2024]);
+  assert.equal(jevFixture.calls.length, 2);
+});
+
 test('resolve remembers a valid uncertain answer when only part of the profile is available', async () => {
   await enableJev();
   jevFixture.chatError = true;
@@ -259,8 +294,9 @@ test('resolve lets a later launch recover from Telegram, HTTP and malformed repl
   assert.equal(jevFixture.calls.length, 3);
 });
 
-test('resolve reports pending while another client works, then respects a manual save', async () => {
+test('parallel retries of v0.5.2 uncertainty respect the lease and a manual save', async () => {
   await enableJev();
+  await db.run("INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES ('telegram:2014', -2)");
   const account = context(2014);
   jevFixture.bio = 'I am a man.';
   jevFixture.response = answer('male', .96, .02, .02);

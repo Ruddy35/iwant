@@ -4,7 +4,9 @@ const looks = ['editorial', 'gallery', 'compact'] as const;
 const tones = ['rose', 'blue'] as const;
 // v0.5.1 also wrote -1 when no request had reached JEV. Only resolve retries it.
 const legacyUnconfirmedAttempt = -1;
-const confirmedUncertainAttempt = -2;
+const previousUncertainAttempt = -2;
+// Outside the JavaScript timestamp range. Older servers leave positive outcomes alone.
+const confirmedUncertainAttempt = Number.MAX_SAFE_INTEGER;
 const leaseMs = 60_000;
 
 export type Look = typeof looks[number];
@@ -47,6 +49,7 @@ export async function saveManual(user: string, look: Look, tone: Tone) {
 
 export function attemptStatus(attemptedAt: number, action: SuggestionAction = 'resolve') {
   if (attemptedAt === confirmedUncertainAttempt) return 'uncertain';
+  if (attemptedAt === previousUncertainAttempt) return action === 'suggest' ? 'uncertain' : null;
   if (attemptedAt === legacyUnconfirmedAttempt) return action === 'suggest' ? 'unavailable' : null;
   if (attemptedAt > 0) return 'unavailable';
   if (attemptedAt < 0 && -attemptedAt > Date.now() - leaseMs) return 'pending';
@@ -59,10 +62,10 @@ export async function claimSuggestion(user: string, action: SuggestionAction) {
   const result = await db.run(
     'INSERT INTO wishlist_appearance (user_id, attempted_at) VALUES (:user, :claim) '
       + 'ON CONFLICT(user_id) DO UPDATE SET attempted_at = excluded.attempted_at '
-      + "WHERE tone = '' AND (attempted_at BETWEEN :retryFrom AND 0 OR attempted_at < :uncertain AND attempted_at >= :expired)",
+      + "WHERE tone = '' AND (attempted_at BETWEEN :retryFrom AND 0 OR attempted_at < :previousUncertain AND attempted_at >= :expired)",
     {
-      ':user': user, ':claim': claim, ':retryFrom': action === 'resolve' ? legacyUnconfirmedAttempt : 0,
-      ':uncertain': confirmedUncertainAttempt, ':expired': -(now - leaseMs),
+      ':user': user, ':claim': claim, ':retryFrom': action === 'resolve' ? previousUncertainAttempt : 0,
+      ':previousUncertain': previousUncertainAttempt, ':expired': -(now - leaseMs),
     },
   );
   return result.rowsAffected === 1 ? claim : null;

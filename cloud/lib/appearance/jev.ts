@@ -24,7 +24,7 @@ export function interpretation(response: unknown): Suggestion {
 
   const [male, female, unknown] = scores;
   const runnerUp = Math.max(choice === 'male' ? female : male, unknown);
-  if (choice === 'unknown' || selected < 0.9 || selected - runnerUp < 0.35 || answer.confidence < 0.45) return 'uncertain';
+  if (choice === 'unknown' || selected < 0.67 || selected - runnerUp < 0.35 || answer.confidence < 0.45) return 'uncertain';
   return choice === 'male' ? 'blue' : 'rose';
 }
 
