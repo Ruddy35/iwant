@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import type { BrowserContext } from 'playwright';
+import type { BrowserContext, Page } from 'playwright';
 import { initData } from './harness.ts';
 
 type TelegramFixture = {
@@ -21,10 +21,24 @@ export function mockTelegram(context: BrowserContext, fixture?: TelegramFixture)
   });
 }
 
+export async function waitForTelegramBack(page: Page, visible: boolean) {
+  await page.waitForFunction(expected => document.documentElement.dataset.telegramBack === String(expected), visible);
+}
+
+export async function pressTelegramBack(page: Page) {
+  await waitForTelegramBack(page, true);
+  await page.evaluate(() => window.dispatchEvent(new Event('press-telegram-back')));
+}
+
 function createTelegramScript({ platform, id, start = 'list_demo', version = '9.1', writeAccess }: TelegramFixture) {
   return `
     const calls = window.telegramCalls = [];
     const events = new EventTarget();
+    const backEvents = new EventTarget();
+    const root = document.documentElement;
+    window.addEventListener('press-telegram-back', () => {
+      if (root.dataset.telegramBack === 'true') backEvents.dispatchEvent(new Event('click'));
+    });
     window.Telegram = { WebApp: {
       initData: ${JSON.stringify(initData(id, 'Тестовый гость', 0, start))},
       initDataUnsafe: {
@@ -54,7 +68,12 @@ function createTelegramScript({ platform, id, start = 'list_demo', version = '9.
       exitFullscreen: () => calls.push('exitFullscreen'),
       onEvent: events.addEventListener.bind(events), offEvent: events.removeEventListener.bind(events),
       setHeaderColor() {}, setBackgroundColor() {},
-      BackButton: { onClick() {}, offClick() {}, show() {}, hide() {} },
+      BackButton: {
+        onClick: handler => backEvents.addEventListener('click', handler),
+        offClick: handler => backEvents.removeEventListener('click', handler),
+        show() { root.dataset.telegramBack = 'true'; },
+        hide() { root.dataset.telegramBack = 'false'; },
+      },
     }};
   `;
 }
